@@ -6,7 +6,6 @@ import (
 )
 
 type NotificationClient interface {
-	SendNotification(ctx context.Context, userID int64, notificationType string, payload []byte) (int64, error)
 	GetNotificationDetails(ctx context.Context, notificationID int64) (*models.Notification, error)
 	GetUserNotificationFeed(ctx context.Context, userID int64, page, limit int32) ([]*models.Notification, int32, error)
 	ReadNotification(ctx context.Context, notificationID int64) error

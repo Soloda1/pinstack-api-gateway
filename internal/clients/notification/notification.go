@@ -25,51 +25,6 @@ func NewNotificationClient(conn *grpc.ClientConn, log *logger.Logger) Notificati
 	}
 }
 
-func (c *notificationClient) SendNotification(ctx context.Context, userID int64, notificationType string, payload []byte) (int64, error) {
-	c.log.Debug("Sending notification", slog.Int64("userID", userID), slog.String("type", notificationType))
-
-	resp, err := c.client.SendNotification(ctx, &pb.SendNotificationRequest{
-		UserId:  userID,
-		Type:    notificationType,
-		Payload: payload,
-	})
-
-	if err != nil {
-		c.log.Error("Failed to send notification", slog.String("error", err.Error()))
-		if st, ok := status.FromError(err); ok {
-			switch st.Code() {
-			case codes.InvalidArgument:
-				return 0, custom_errors.ErrValidationFailed
-			case codes.NotFound:
-				return 0, custom_errors.ErrUserNotFound
-			case codes.PermissionDenied:
-				return 0, custom_errors.ErrInsufficientRights
-			case codes.ResourceExhausted:
-				return 0, custom_errors.ErrNotificationLimitExceeded
-			case codes.AlreadyExists:
-				return 0, custom_errors.ErrNotificationAlreadyExists
-			case codes.Unavailable:
-				return 0, custom_errors.ErrExternalServiceUnavailable
-			case codes.DeadlineExceeded:
-				return 0, custom_errors.ErrExternalServiceTimeout
-			case codes.Unimplemented:
-				return 0, custom_errors.ErrNotificationInvalidType
-			case codes.Canceled:
-				return 0, custom_errors.ErrExternalServiceError
-			case codes.Aborted:
-				return 0, custom_errors.ErrExternalServiceError
-			case codes.OutOfRange:
-				return 0, custom_errors.ErrValidationFailed
-			default:
-				return 0, custom_errors.ErrExternalServiceError
-			}
-		}
-		return 0, custom_errors.ErrExternalServiceError
-	}
-
-	return resp.NotificationId, nil
-}
-
 func (c *notificationClient) GetNotificationDetails(ctx context.Context, notificationID int64) (*models.Notification, error) {
 	c.log.Debug("Getting notification details", slog.Int64("notificationID", notificationID))
 

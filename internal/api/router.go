@@ -80,7 +80,6 @@ func (r *Router) setupUserRoutes(jwtMiddleware func(next http.Handler) http.Hand
 
 	router.Group(func(r chi.Router) {
 		r.Use(jwtMiddleware)
-		r.Post("/", userHandler.CreateUser)
 		r.Put("/", userHandler.UpdateUser)
 		r.Delete("/{id}", userHandler.DeleteUser)
 		r.Put("/avatar", userHandler.UpdateAvatar)
@@ -148,7 +147,6 @@ func (r *Router) setupNotificationRoutes(jwtMiddleware func(next http.Handler) h
 		r.Put("/{notification_id}/read", notificationHandler.ReadNotification)
 		r.Put("/read-all", notificationHandler.ReadAllUserNotifications)
 		r.Delete("/{notification_id}", notificationHandler.RemoveNotification)
-		r.Post("/send", notificationHandler.SendNotification)
 	})
 
 	return router

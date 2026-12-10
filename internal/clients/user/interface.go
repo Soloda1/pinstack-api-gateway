@@ -7,7 +7,6 @@ import (
 
 type UserClient interface {
 	GetUser(ctx context.Context, id int64) (*models.User, error)
-	CreateUser(ctx context.Context, user *models.User) (*models.User, error)
 	UpdateUser(ctx context.Context, user *models.User) (*models.User, error)
 	DeleteUser(ctx context.Context, id int64) error
 	GetUserByUsername(ctx context.Context, username string) (*models.User, error)

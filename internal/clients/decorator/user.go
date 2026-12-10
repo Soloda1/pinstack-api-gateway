@@ -39,23 +39,6 @@ func (c *UserClientWithMetrics) GetUser(ctx context.Context, id int64) (user *mo
 	return c.client.GetUser(ctx, id)
 }
 
-func (c *UserClientWithMetrics) CreateUser(ctx context.Context, user *models.User) (result *models.User, err error) {
-	start := time.Now()
-	defer func() {
-		duration := time.Since(start)
-		status := "success"
-		if err != nil {
-			status = "error"
-		}
-		c.metricsProvider.IncGRPCClientRequestsTotal("user-service", "CreateUser", status)
-		c.metricsProvider.ObserveGRPCClientRequestDuration("user-service", "CreateUser", duration)
-		c.metricsProvider.IncProxyRequestsTotal("user-service", "/users", status)
-		c.metricsProvider.ObserveProxyRequestDuration("user-service", "/users", duration)
-	}()
-
-	return c.client.CreateUser(ctx, user)
-}
-
 func (c *UserClientWithMetrics) UpdateUser(ctx context.Context, user *models.User) (result *models.User, err error) {
 	start := time.Now()
 	defer func() {

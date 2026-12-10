@@ -22,23 +22,6 @@ func NewNotificationClientWithMetrics(client notification_client.NotificationCli
 	}
 }
 
-func (c *NotificationClientWithMetrics) SendNotification(ctx context.Context, userID int64, notificationType string, payload []byte) (result int64, err error) {
-	start := time.Now()
-	defer func() {
-		duration := time.Since(start)
-		status := "success"
-		if err != nil {
-			status = "error"
-		}
-		c.metricsProvider.IncGRPCClientRequestsTotal("notification-service", "SendNotification", status)
-		c.metricsProvider.ObserveGRPCClientRequestDuration("notification-service", "SendNotification", duration)
-		c.metricsProvider.IncProxyRequestsTotal("notification-service", "/notification/send", status)
-		c.metricsProvider.ObserveProxyRequestDuration("notification-service", "/notification/send", duration)
-	}()
-
-	return c.client.SendNotification(ctx, userID, notificationType, payload)
-}
-
 func (c *NotificationClientWithMetrics) GetNotificationDetails(ctx context.Context, notificationID int64) (result *models.Notification, err error) {
 	start := time.Now()
 	defer func() {

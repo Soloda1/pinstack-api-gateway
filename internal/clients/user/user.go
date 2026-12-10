@@ -3,7 +3,6 @@ package user_client
 import (
 	"context"
 	"github.com/soloda1/pinstack-proto-definitions/custom_errors"
-	"log/slog"
 	"pinstack-api-gateway/internal/logger"
 	"pinstack-api-gateway/internal/models"
 
@@ -38,44 +37,6 @@ func (c *userClient) GetUser(ctx context.Context, id int64) (*models.User, error
 		return nil, custom_errors.ErrExternalServiceError
 	}
 	c.log.Info("Successfully got user", "id", id)
-	return models.UserFromProto(resp), nil
-}
-
-func (c *userClient) CreateUser(ctx context.Context, user *models.User) (*models.User, error) {
-	c.log.Info("Creating new user", slog.String("username", user.Username), slog.String("fullname", *user.FullName))
-	resp, err := c.client.CreateUser(ctx, &pb.CreateUserRequest{
-		Username:  user.Username,
-		Email:     user.Email,
-		Password:  user.Password,
-		FullName:  user.FullName,
-		Bio:       user.Bio,
-		AvatarUrl: user.AvatarURL,
-	})
-	if err != nil {
-		c.log.Error("Failed to create user", "username", user.Username, "error", err)
-		if st, ok := status.FromError(err); ok {
-			switch st.Code() {
-			case codes.AlreadyExists:
-				switch st.Message() {
-				case "username already exists":
-					return nil, custom_errors.ErrUsernameExists
-				case "email already exists":
-					return nil, custom_errors.ErrEmailExists
-				}
-			case codes.InvalidArgument:
-				switch st.Message() {
-				case "invalid username":
-					return nil, custom_errors.ErrInvalidUsername
-				case "invalid email":
-					return nil, custom_errors.ErrInvalidEmail
-				case "invalid password":
-					return nil, custom_errors.ErrInvalidPassword
-				}
-			}
-		}
-		return nil, custom_errors.ErrExternalServiceError
-	}
-	c.log.Info("Successfully created user", slog.String("username", user.Username), slog.String("fullname", *user.FullName))
 	return models.UserFromProto(resp), nil
 }
 
