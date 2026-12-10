@@ -110,6 +110,20 @@ func (h *PostHandler) Create(w http.ResponseWriter, r *http.Request) {
 
 	h.log.Debug("creating post", slog.Any("model", modelReq))
 
+	// Resolve the profile before CreatePost can commit the publication.
+	author, err := h.userClient.GetUser(r.Context(), modelReq.AuthorID)
+	if err != nil {
+		switch {
+		case errors.Is(err, custom_errors.ErrUserNotFound):
+			h.log.Warn("author not found, using placeholder data", slog.Int64("authorID", modelReq.AuthorID))
+			author = utils.GenerateUnknownAuthor()
+		default:
+			h.log.Error("Failed to get user", slog.Int64("id", modelReq.AuthorID), slog.String("error", err.Error()))
+			utils.SendError(w, http.StatusInternalServerError, custom_errors.ErrExternalServiceError.Error())
+			return
+		}
+	}
+
 	post, err := h.postClient.CreatePost(r.Context(), modelReq)
 	if err != nil {
 		h.log.Error("create post failed", slog.String("error", err.Error()))
@@ -138,18 +152,6 @@ func (h *PostHandler) Create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.log.Debug("created post", slog.Any("post", post))
-	author, err := h.userClient.GetUser(r.Context(), post.Post.AuthorID)
-	if err != nil {
-		switch {
-		case errors.Is(err, custom_errors.ErrUserNotFound):
-			h.log.Warn("author not found, using placeholder data", slog.Int64("authorID", post.Post.AuthorID))
-			author = utils.GenerateUnknownAuthor()
-		default:
-			h.log.Error("Failed to get user", slog.Int64("id", post.Post.AuthorID), slog.String("error", err.Error()))
-			utils.SendError(w, http.StatusInternalServerError, custom_errors.ErrExternalServiceError.Error())
-			return
-		}
-	}
 	resp := CreatePostResponse{
 		ID:        post.Post.ID,
 		Title:     post.Post.Title,
