@@ -51,17 +51,6 @@ func (h *UserHandler) DeleteUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	_, err = h.userClient.GetUser(r.Context(), id)
-	if err != nil {
-		switch {
-		case errors.Is(err, custom_errors.ErrUserNotFound):
-			utils.SendError(w, http.StatusNotFound, err.Error())
-		default:
-			utils.SendError(w, http.StatusInternalServerError, custom_errors.ErrExternalServiceError.Error())
-		}
-		return
-	}
-
 	err = h.userClient.DeleteUser(r.Context(), id)
 	if err != nil {
 		switch {

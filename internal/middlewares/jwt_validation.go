@@ -6,6 +6,7 @@ import (
 	"github.com/soloda1/pinstack-proto-definitions/custom_errors"
 	"log/slog"
 	"net/http"
+	user_client "pinstack-api-gateway/internal/clients/user"
 	"pinstack-api-gateway/internal/logger"
 	"pinstack-api-gateway/internal/utils"
 	"strings"
@@ -24,7 +25,7 @@ type Claims struct {
 	UserID int64 `json:"user_id"`
 }
 
-func JWTValidationMiddleware(secretKey string, log *logger.Logger) func(next http.Handler) http.Handler {
+func JWTValidationMiddleware(secretKey string, users user_client.UserClient, log *logger.Logger) func(next http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		fn := func(w http.ResponseWriter, r *http.Request) {
 			requestID := middleware.GetReqID(r.Context())
@@ -74,6 +75,16 @@ func JWTValidationMiddleware(secretKey string, log *logger.Logger) func(next htt
 			if !ok {
 				entry.Error("invalid token claims")
 				utils.SendError(w, http.StatusUnauthorized, custom_errors.ErrInvalidToken.Error())
+				return
+			}
+
+			if _, err := users.GetUser(r.Context(), claims.UserID); err != nil {
+				if errors.Is(err, custom_errors.ErrUserNotFound) {
+					utils.SendError(w, http.StatusUnauthorized, custom_errors.ErrUnauthenticated.Error())
+					return
+				}
+				entry.Error("Failed to verify account", slog.String("error", err.Error()))
+				utils.SendError(w, http.StatusServiceUnavailable, custom_errors.ErrExternalServiceUnavailable.Error())
 				return
 			}
 

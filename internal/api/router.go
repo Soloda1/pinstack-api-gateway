@@ -56,7 +56,7 @@ func (r *Router) Setup(cfg *config.Config) {
 	r.router.Use(middlewares.AuthMetricsMiddleware(r.metricsProvider))
 	r.router.Use(middleware.Timeout(time.Duration(cfg.HTTPServer.Timeout) * time.Second))
 
-	jwtMiddleware := middlewares.JWTValidationMiddleware(cfg.JWT.Secret, r.log)
+	jwtMiddleware := middlewares.JWTValidationMiddleware(cfg.JWT.Secret, r.userClient, r.log)
 
 	r.router.Get("/swagger/*", httpSwagger.WrapHandler)
 
