@@ -49,12 +49,13 @@ type UpdatePostAuthor struct {
 // @Security BearerAuth
 // @Param id path string true "Post ID"
 // @Param request body UpdatePostRequest true "Post update data"
-// @Success 200 {object} UpdatePostResponse "Post updated successfully"
-// @Failure 400 {object} map[string]string "Bad request"
-// @Failure 401 {object} map[string]string "Unauthorized"
-// @Failure 403 {object} map[string]string "Forbidden"
-// @Failure 404 {object} map[string]string "Post not found"
-// @Failure 500 {object} map[string]string "Internal server error"
+// @Success 200 {object} utils.Response{data=UpdatePostResponse} "Post updated successfully"
+// @Failure 400 {object} utils.ErrorResponse "Bad request"
+// @Failure 401 {object} utils.ErrorResponse "Unauthorized"
+// @Failure 403 {object} utils.ErrorResponse "Forbidden"
+// @Failure 404 {object} utils.ErrorResponse "Post not found"
+// @Failure 500 {object} utils.ErrorResponse "Internal server error"
+// @Failure 503 {object} utils.ErrorResponse "Required service unavailable"
 // @Router /posts/{id} [put]
 func (h *PostHandler) Update(w http.ResponseWriter, r *http.Request) {
 	idStr := chi.URLParam(r, "id")

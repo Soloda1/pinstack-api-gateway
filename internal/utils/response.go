@@ -5,19 +5,31 @@ import (
 	"net/http"
 )
 
+type StatusResponse struct {
+	Status int `json:"status" binding:"required"`
+}
+
 type Response struct {
-	Status  int         `json:"status"`
-	Message string      `json:"message,omitempty"`
-	Data    interface{} `json:"data,omitempty"`
+	StatusResponse
+	Data interface{} `json:"data" binding:"required"`
+}
+
+type ErrorResponse struct {
+	StatusResponse
+	Message string `json:"message" binding:"required"`
 }
 
 func Send(w http.ResponseWriter, status int, data interface{}) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
+	if status == http.StatusNoContent {
+		return
+	}
 
-	response := Response{
-		Status: status,
-		Data:   data,
+	statusResponse := StatusResponse{Status: status}
+	var response interface{} = statusResponse
+	if data != nil {
+		response = Response{StatusResponse: statusResponse, Data: data}
 	}
 
 	err := json.NewEncoder(w).Encode(response)
@@ -31,9 +43,9 @@ func SendError(w http.ResponseWriter, status int, message string) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
 
-	response := Response{
-		Status:  status,
-		Message: message,
+	response := ErrorResponse{
+		StatusResponse: StatusResponse{Status: status},
+		Message:        message,
 	}
 
 	err := json.NewEncoder(w).Encode(response)

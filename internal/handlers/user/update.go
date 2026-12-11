@@ -39,13 +39,14 @@ type UpdateUserResponse struct {
 // @Produce json
 // @Security BearerAuth
 // @Param request body UpdateUserRequest true "User update data"
-// @Success 200 {object} UpdateUserResponse "User updated successfully"
-// @Failure 400 {object} map[string]string "Bad request"
-// @Failure 401 {object} map[string]string "Unauthorized"
-// @Failure 403 {object} map[string]string "Operation not allowed"
-// @Failure 404 {object} map[string]string "User not found"
-// @Failure 409 {object} map[string]string "Username or email already exists"
-// @Failure 500 {object} map[string]string "Internal server error"
+// @Success 200 {object} utils.Response{data=UpdateUserResponse} "User updated successfully"
+// @Failure 400 {object} utils.ErrorResponse "Bad request"
+// @Failure 401 {object} utils.ErrorResponse "Unauthorized"
+// @Failure 403 {object} utils.ErrorResponse "Operation not allowed"
+// @Failure 404 {object} utils.ErrorResponse "User not found"
+// @Failure 409 {object} utils.ErrorResponse "Username or email already exists"
+// @Failure 500 {object} utils.ErrorResponse "Internal server error"
+// @Failure 503 {object} utils.ErrorResponse "Required service unavailable"
 // @Router /users [put]
 func (h *UserHandler) UpdateUser(w http.ResponseWriter, r *http.Request) {
 	claims, err := middlewares.GetClaimsFromContext(r.Context())

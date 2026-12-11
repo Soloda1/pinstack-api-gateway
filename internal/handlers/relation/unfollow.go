@@ -28,11 +28,12 @@ type UnfollowResponse struct {
 // @Produce json
 // @Security BearerAuth
 // @Param request body UnfollowRequest true "Unfollow request"
-// @Success 200 {object} UnfollowResponse "Unfollowed successfully"
-// @Failure 400 {object} map[string]string "Bad request"
-// @Failure 401 {object} map[string]string "Unauthorized"
-// @Failure 404 {object} map[string]string "User not found or relation not found"
-// @Failure 500 {object} map[string]string "Internal server error"
+// @Success 200 {object} utils.Response{data=UnfollowResponse} "Unfollowed successfully"
+// @Failure 400 {object} utils.ErrorResponse "Bad request"
+// @Failure 401 {object} utils.ErrorResponse "Unauthorized"
+// @Failure 404 {object} utils.ErrorResponse "User not found or relation not found"
+// @Failure 500 {object} utils.ErrorResponse "Internal server error"
+// @Failure 503 {object} utils.ErrorResponse "Required service unavailable"
 // @Router /relation/unfollow [post]
 func (h *RelationHandler) Unfollow(w http.ResponseWriter, r *http.Request) {
 	var req UnfollowRequest

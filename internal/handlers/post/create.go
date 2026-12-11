@@ -15,8 +15,8 @@ import (
 )
 
 type CreatePostRequest struct {
-	Title      string            `json:"title" validate:"required,min=1,max=255"`
-	Content    *string           `json:"content,omitempty"`
+	Title      string            `json:"title" validate:"required,min=1,max=255" minLength:"3"`
+	Content    *string           `json:"content,omitempty" binding:"required" minLength:"10"`
 	Tags       []string          `json:"tags,omitempty"`
 	MediaItems []*MediaItemInput `json:"media_items,omitempty" validate:"max=9,dive"`
 }
@@ -63,10 +63,13 @@ type TagResponse struct {
 // @Produce json
 // @Security BearerAuth
 // @Param request body CreatePostRequest true "Post creation data"
-// @Success 201 {object} CreatePostResponse "Post created successfully"
-// @Failure 400 {object} map[string]string "Bad request"
-// @Failure 401 {object} map[string]string "Unauthorized"
-// @Failure 500 {object} map[string]string "Internal server error"
+// @Success 201 {object} utils.Response{data=CreatePostResponse} "Post created successfully"
+// @Failure 400 {object} utils.ErrorResponse "Bad request"
+// @Failure 401 {object} utils.ErrorResponse "Unauthorized"
+// @Failure 403 {object} utils.ErrorResponse "Forbidden"
+// @Failure 409 {object} utils.ErrorResponse "Conflict"
+// @Failure 500 {object} utils.ErrorResponse "Internal server error"
+// @Failure 503 {object} utils.ErrorResponse "Required service unavailable"
 // @Router /posts [post]
 func (h *PostHandler) Create(w http.ResponseWriter, r *http.Request) {
 	var req CreatePostRequest

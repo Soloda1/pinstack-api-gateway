@@ -152,6 +152,7 @@ definitions:
   post_handler.CreatePostRequest:
     properties:
       content:
+        minLength: 10
         type: string
       media_items:
         items:
@@ -164,9 +165,10 @@ definitions:
         type: array
       title:
         maxLength: 255
-        minLength: 1
+        minLength: 3
         type: string
     required:
+    - content
     - title
     type: object
   post_handler.CreatePostResponse:
@@ -564,7 +566,32 @@ definitions:
       username:
         type: string
     type: object
-host: localhost:8080
+  utils.ErrorResponse:
+    properties:
+      message:
+        type: string
+      status:
+        type: integer
+    required:
+    - message
+    - status
+    type: object
+  utils.Response:
+    properties:
+      data: {}
+      status:
+        type: integer
+    required:
+    - data
+    - status
+    type: object
+  utils.StatusResponse:
+    properties:
+      status:
+        type: integer
+    required:
+    - status
+    type: object
 info:
   contact:
     email: support@swagger.io
@@ -596,31 +623,28 @@ paths:
         "200":
           description: Successful login
           schema:
-            $ref: '#/definitions/auth_handler.LoginResponse'
+            allOf:
+            - $ref: '#/definitions/utils.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/auth_handler.LoginResponse'
+              type: object
         "400":
           description: Bad request
           schema:
-            additionalProperties:
-              type: string
-            type: object
+            $ref: '#/definitions/utils.ErrorResponse'
         "401":
           description: Invalid credentials
           schema:
-            additionalProperties:
-              type: string
-            type: object
+            $ref: '#/definitions/utils.ErrorResponse'
         "404":
           description: User not found
           schema:
-            additionalProperties:
-              type: string
-            type: object
+            $ref: '#/definitions/utils.ErrorResponse'
         "500":
           description: Internal server error
           schema:
-            additionalProperties:
-              type: string
-            type: object
+            $ref: '#/definitions/utils.ErrorResponse'
       summary: User login
       tags:
       - auth
@@ -642,27 +666,23 @@ paths:
         "200":
           description: Successful logout
           schema:
-            additionalProperties:
-              type: string
-            type: object
+            $ref: '#/definitions/utils.StatusResponse'
         "400":
           description: Bad request
           schema:
-            additionalProperties:
-              type: string
-            type: object
+            $ref: '#/definitions/utils.ErrorResponse'
         "401":
           description: Invalid refresh token
           schema:
-            additionalProperties:
-              type: string
-            type: object
+            $ref: '#/definitions/utils.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/utils.ErrorResponse'
         "500":
           description: Internal server error
           schema:
-            additionalProperties:
-              type: string
-            type: object
+            $ref: '#/definitions/utils.ErrorResponse'
       summary: User logout
       tags:
       - auth
@@ -684,31 +704,28 @@ paths:
         "200":
           description: Successful token refresh
           schema:
-            $ref: '#/definitions/auth_handler.RefreshTokenResponse'
+            allOf:
+            - $ref: '#/definitions/utils.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/auth_handler.RefreshTokenResponse'
+              type: object
         "400":
           description: Bad request
           schema:
-            additionalProperties:
-              type: string
-            type: object
+            $ref: '#/definitions/utils.ErrorResponse'
         "401":
           description: Invalid refresh token
           schema:
-            additionalProperties:
-              type: string
-            type: object
+            $ref: '#/definitions/utils.ErrorResponse'
         "404":
           description: User not found
           schema:
-            additionalProperties:
-              type: string
-            type: object
+            $ref: '#/definitions/utils.ErrorResponse'
         "500":
           description: Internal server error
           schema:
-            additionalProperties:
-              type: string
-            type: object
+            $ref: '#/definitions/utils.ErrorResponse'
       summary: Refresh access token
       tags:
       - auth
@@ -730,25 +747,24 @@ paths:
         "201":
           description: Successful registration
           schema:
-            $ref: '#/definitions/auth_handler.RegisterResponse'
+            allOf:
+            - $ref: '#/definitions/utils.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/auth_handler.RegisterResponse'
+              type: object
         "400":
           description: Bad request
           schema:
-            additionalProperties:
-              type: string
-            type: object
+            $ref: '#/definitions/utils.ErrorResponse'
         "409":
           description: User already exists
           schema:
-            additionalProperties:
-              type: string
-            type: object
+            $ref: '#/definitions/utils.ErrorResponse'
         "500":
           description: Internal server error
           schema:
-            additionalProperties:
-              type: string
-            type: object
+            $ref: '#/definitions/utils.ErrorResponse'
       summary: User registration
       tags:
       - auth
@@ -770,37 +786,36 @@ paths:
         "200":
           description: Password updated successfully
           schema:
-            $ref: '#/definitions/auth_handler.UpdatePasswordResponse'
+            allOf:
+            - $ref: '#/definitions/utils.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/auth_handler.UpdatePasswordResponse'
+              type: object
         "400":
           description: Bad request
           schema:
-            additionalProperties:
-              type: string
-            type: object
+            $ref: '#/definitions/utils.ErrorResponse'
         "401":
           description: Unauthorized
           schema:
-            additionalProperties:
-              type: string
-            type: object
+            $ref: '#/definitions/utils.ErrorResponse'
         "403":
           description: Forbidden
           schema:
-            additionalProperties:
-              type: string
-            type: object
+            $ref: '#/definitions/utils.ErrorResponse'
         "404":
           description: User not found
           schema:
-            additionalProperties:
-              type: string
-            type: object
+            $ref: '#/definitions/utils.ErrorResponse'
         "500":
           description: Internal server error
           schema:
-            additionalProperties:
-              type: string
-            type: object
+            $ref: '#/definitions/utils.ErrorResponse'
+        "503":
+          description: Required service unavailable
+          schema:
+            $ref: '#/definitions/utils.ErrorResponse'
       security:
       - BearerAuth: []
       summary: Update user password
@@ -823,37 +838,36 @@ paths:
         "200":
           description: Notification removed successfully
           schema:
-            $ref: '#/definitions/notification_handler.RemoveNotificationResponse'
+            allOf:
+            - $ref: '#/definitions/utils.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/notification_handler.RemoveNotificationResponse'
+              type: object
         "400":
           description: Bad request
           schema:
-            additionalProperties:
-              type: string
-            type: object
+            $ref: '#/definitions/utils.ErrorResponse'
         "401":
           description: Unauthorized
           schema:
-            additionalProperties:
-              type: string
-            type: object
+            $ref: '#/definitions/utils.ErrorResponse'
         "403":
           description: Forbidden
           schema:
-            additionalProperties:
-              type: string
-            type: object
+            $ref: '#/definitions/utils.ErrorResponse'
         "404":
           description: Notification not found
           schema:
-            additionalProperties:
-              type: string
-            type: object
+            $ref: '#/definitions/utils.ErrorResponse'
         "500":
           description: Internal server error
           schema:
-            additionalProperties:
-              type: string
-            type: object
+            $ref: '#/definitions/utils.ErrorResponse'
+        "503":
+          description: Required service unavailable
+          schema:
+            $ref: '#/definitions/utils.ErrorResponse'
       security:
       - BearerAuth: []
       summary: Remove notification
@@ -875,31 +889,36 @@ paths:
         "200":
           description: Notification details
           schema:
-            $ref: '#/definitions/models.NotificationSwagger'
+            allOf:
+            - $ref: '#/definitions/utils.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/models.NotificationSwagger'
+              type: object
         "400":
           description: Bad request
           schema:
-            additionalProperties:
-              type: string
-            type: object
+            $ref: '#/definitions/utils.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/utils.ErrorResponse'
         "403":
           description: Forbidden
           schema:
-            additionalProperties:
-              type: string
-            type: object
+            $ref: '#/definitions/utils.ErrorResponse'
         "404":
           description: Notification not found
           schema:
-            additionalProperties:
-              type: string
-            type: object
+            $ref: '#/definitions/utils.ErrorResponse'
         "500":
           description: Internal server error
           schema:
-            additionalProperties:
-              type: string
-            type: object
+            $ref: '#/definitions/utils.ErrorResponse'
+        "503":
+          description: Required service unavailable
+          schema:
+            $ref: '#/definitions/utils.ErrorResponse'
       security:
       - BearerAuth: []
       summary: Get notification details
@@ -922,37 +941,40 @@ paths:
         "200":
           description: Notification marked as read
           schema:
-            $ref: '#/definitions/notification_handler.ReadNotificationResponse'
+            allOf:
+            - $ref: '#/definitions/utils.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/notification_handler.ReadNotificationResponse'
+              type: object
         "400":
           description: Bad request
           schema:
-            additionalProperties:
-              type: string
-            type: object
+            $ref: '#/definitions/utils.ErrorResponse'
         "401":
           description: Unauthorized
           schema:
-            additionalProperties:
-              type: string
-            type: object
+            $ref: '#/definitions/utils.ErrorResponse'
         "403":
           description: Forbidden
           schema:
-            additionalProperties:
-              type: string
-            type: object
+            $ref: '#/definitions/utils.ErrorResponse'
         "404":
           description: Notification not found
           schema:
-            additionalProperties:
-              type: string
-            type: object
+            $ref: '#/definitions/utils.ErrorResponse'
         "500":
           description: Internal server error
           schema:
-            additionalProperties:
-              type: string
-            type: object
+            $ref: '#/definitions/utils.ErrorResponse'
+        "503":
+          description: Required service unavailable
+          schema:
+            $ref: '#/definitions/utils.ErrorResponse'
+        "504":
+          description: Gateway Timeout
+          schema:
+            $ref: '#/definitions/utils.ErrorResponse'
       security:
       - BearerAuth: []
       summary: Mark notification as read
@@ -978,19 +1000,32 @@ paths:
         "200":
           description: User notification feed
           schema:
-            $ref: '#/definitions/notification_handler.GetUserNotificationFeedSwaggerResponse'
+            allOf:
+            - $ref: '#/definitions/utils.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/notification_handler.GetUserNotificationFeedSwaggerResponse'
+              type: object
         "400":
           description: Bad request
           schema:
-            additionalProperties:
-              type: string
-            type: object
+            $ref: '#/definitions/utils.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/utils.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/utils.ErrorResponse'
         "500":
           description: Internal server error
           schema:
-            additionalProperties:
-              type: string
-            type: object
+            $ref: '#/definitions/utils.ErrorResponse'
+        "503":
+          description: Required service unavailable
+          schema:
+            $ref: '#/definitions/utils.ErrorResponse'
       security:
       - BearerAuth: []
       summary: Get user notification feed
@@ -1007,19 +1042,28 @@ paths:
         "200":
           description: All notifications marked as read
           schema:
-            $ref: '#/definitions/notification_handler.ReadAllUserNotificationsResponse'
+            allOf:
+            - $ref: '#/definitions/utils.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/notification_handler.ReadAllUserNotificationsResponse'
+              type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/utils.ErrorResponse'
         "404":
           description: Notification not found
           schema:
-            additionalProperties:
-              type: string
-            type: object
+            $ref: '#/definitions/utils.ErrorResponse'
         "500":
           description: Internal server error
           schema:
-            additionalProperties:
-              type: string
-            type: object
+            $ref: '#/definitions/utils.ErrorResponse'
+        "503":
+          description: Required service unavailable
+          schema:
+            $ref: '#/definitions/utils.ErrorResponse'
       security:
       - BearerAuth: []
       summary: Mark all user notifications as read
@@ -1036,19 +1080,28 @@ paths:
         "200":
           description: Unread notification count
           schema:
-            $ref: '#/definitions/notification_handler.GetUnreadCountResponse'
-        "400":
-          description: Bad request
+            allOf:
+            - $ref: '#/definitions/utils.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/notification_handler.GetUnreadCountResponse'
+              type: object
+        "401":
+          description: Unauthorized
           schema:
-            additionalProperties:
-              type: string
-            type: object
+            $ref: '#/definitions/utils.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/utils.ErrorResponse'
         "500":
           description: Internal server error
           schema:
-            additionalProperties:
-              type: string
-            type: object
+            $ref: '#/definitions/utils.ErrorResponse'
+        "503":
+          description: Required service unavailable
+          schema:
+            $ref: '#/definitions/utils.ErrorResponse'
       security:
       - BearerAuth: []
       summary: Get unread notification count
@@ -1072,25 +1125,36 @@ paths:
         "201":
           description: Post created successfully
           schema:
-            $ref: '#/definitions/post_handler.CreatePostResponse'
+            allOf:
+            - $ref: '#/definitions/utils.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/post_handler.CreatePostResponse'
+              type: object
         "400":
           description: Bad request
           schema:
-            additionalProperties:
-              type: string
-            type: object
+            $ref: '#/definitions/utils.ErrorResponse'
         "401":
           description: Unauthorized
           schema:
-            additionalProperties:
-              type: string
-            type: object
+            $ref: '#/definitions/utils.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/utils.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/utils.ErrorResponse'
         "500":
           description: Internal server error
           schema:
-            additionalProperties:
-              type: string
-            type: object
+            $ref: '#/definitions/utils.ErrorResponse'
+        "503":
+          description: Required service unavailable
+          schema:
+            $ref: '#/definitions/utils.ErrorResponse'
       security:
       - BearerAuth: []
       summary: Create a new post
@@ -1111,39 +1175,31 @@ paths:
         "200":
           description: Post deleted successfully
           schema:
-            additionalProperties:
-              type: string
-            type: object
+            $ref: '#/definitions/utils.StatusResponse'
         "400":
           description: Bad request
           schema:
-            additionalProperties:
-              type: string
-            type: object
+            $ref: '#/definitions/utils.ErrorResponse'
         "401":
           description: Unauthorized
           schema:
-            additionalProperties:
-              type: string
-            type: object
+            $ref: '#/definitions/utils.ErrorResponse'
         "403":
           description: Forbidden
           schema:
-            additionalProperties:
-              type: string
-            type: object
+            $ref: '#/definitions/utils.ErrorResponse'
         "404":
           description: Post not found
           schema:
-            additionalProperties:
-              type: string
-            type: object
+            $ref: '#/definitions/utils.ErrorResponse'
         "500":
           description: Internal server error
           schema:
-            additionalProperties:
-              type: string
-            type: object
+            $ref: '#/definitions/utils.ErrorResponse'
+        "503":
+          description: Required service unavailable
+          schema:
+            $ref: '#/definitions/utils.ErrorResponse'
       security:
       - BearerAuth: []
       summary: Delete a post
@@ -1163,25 +1219,24 @@ paths:
         "200":
           description: Post information
           schema:
-            $ref: '#/definitions/post_handler.GetPostResponse'
+            allOf:
+            - $ref: '#/definitions/utils.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/post_handler.GetPostResponse'
+              type: object
         "400":
           description: Bad request
           schema:
-            additionalProperties:
-              type: string
-            type: object
+            $ref: '#/definitions/utils.ErrorResponse'
         "404":
           description: Post not found
           schema:
-            additionalProperties:
-              type: string
-            type: object
+            $ref: '#/definitions/utils.ErrorResponse'
         "500":
           description: Internal server error
           schema:
-            additionalProperties:
-              type: string
-            type: object
+            $ref: '#/definitions/utils.ErrorResponse'
       summary: Get post by ID
       tags:
       - posts
@@ -1207,37 +1262,36 @@ paths:
         "200":
           description: Post updated successfully
           schema:
-            $ref: '#/definitions/post_handler.UpdatePostResponse'
+            allOf:
+            - $ref: '#/definitions/utils.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/post_handler.UpdatePostResponse'
+              type: object
         "400":
           description: Bad request
           schema:
-            additionalProperties:
-              type: string
-            type: object
+            $ref: '#/definitions/utils.ErrorResponse'
         "401":
           description: Unauthorized
           schema:
-            additionalProperties:
-              type: string
-            type: object
+            $ref: '#/definitions/utils.ErrorResponse'
         "403":
           description: Forbidden
           schema:
-            additionalProperties:
-              type: string
-            type: object
+            $ref: '#/definitions/utils.ErrorResponse'
         "404":
           description: Post not found
           schema:
-            additionalProperties:
-              type: string
-            type: object
+            $ref: '#/definitions/utils.ErrorResponse'
         "500":
           description: Internal server error
           schema:
-            additionalProperties:
-              type: string
-            type: object
+            $ref: '#/definitions/utils.ErrorResponse'
+        "503":
+          description: Required service unavailable
+          schema:
+            $ref: '#/definitions/utils.ErrorResponse'
       security:
       - BearerAuth: []
       summary: Update a post
@@ -1247,18 +1301,17 @@ paths:
     get:
       consumes:
       - application/json
-      description: Get a list of posts with optional filtering by author and date
-        range
+      description: Get a paginated list of posts with optional filtering by author
       parameters:
       - description: Filter by author ID
         in: query
         name: author_id
         type: integer
-      - description: Filter posts created after this time (RFC3339 format)
+      - description: Validated as RFC3339 but does not filter results
         in: query
         name: created_after
         type: string
-      - description: Filter posts created before this time (RFC3339 format)
+      - description: Validated as RFC3339 but does not filter results
         in: query
         name: created_before
         type: string
@@ -1276,19 +1329,20 @@ paths:
         "200":
           description: List of posts
           schema:
-            $ref: '#/definitions/post_handler.ListPostsResponse'
+            allOf:
+            - $ref: '#/definitions/utils.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/post_handler.ListPostsResponse'
+              type: object
         "400":
           description: Bad request
           schema:
-            additionalProperties:
-              type: string
-            type: object
+            $ref: '#/definitions/utils.ErrorResponse'
         "500":
           description: Internal server error
           schema:
-            additionalProperties:
-              type: string
-            type: object
+            $ref: '#/definitions/utils.ErrorResponse'
       summary: List posts with filters
       tags:
       - posts
@@ -1319,25 +1373,24 @@ paths:
         "200":
           description: Followees retrieved successfully
           schema:
-            $ref: '#/definitions/relation_handler.GetFolloweesResponse'
+            allOf:
+            - $ref: '#/definitions/utils.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/relation_handler.GetFolloweesResponse'
+              type: object
         "400":
           description: Bad request
           schema:
-            additionalProperties:
-              type: string
-            type: object
+            $ref: '#/definitions/utils.ErrorResponse'
         "404":
           description: User not found
           schema:
-            additionalProperties:
-              type: string
-            type: object
+            $ref: '#/definitions/utils.ErrorResponse'
         "500":
           description: Internal server error
           schema:
-            additionalProperties:
-              type: string
-            type: object
+            $ref: '#/definitions/utils.ErrorResponse'
       summary: Get user followees
       tags:
       - relation
@@ -1368,25 +1421,24 @@ paths:
         "200":
           description: Followers retrieved successfully
           schema:
-            $ref: '#/definitions/relation_handler.GetFollowersResponse'
+            allOf:
+            - $ref: '#/definitions/utils.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/relation_handler.GetFollowersResponse'
+              type: object
         "400":
           description: Bad request
           schema:
-            additionalProperties:
-              type: string
-            type: object
+            $ref: '#/definitions/utils.ErrorResponse'
         "404":
           description: User not found
           schema:
-            additionalProperties:
-              type: string
-            type: object
+            $ref: '#/definitions/utils.ErrorResponse'
         "500":
           description: Internal server error
           schema:
-            additionalProperties:
-              type: string
-            type: object
+            $ref: '#/definitions/utils.ErrorResponse'
       summary: Get user followers
       tags:
       - relation
@@ -1408,37 +1460,36 @@ paths:
         "200":
           description: Followed successfully
           schema:
-            $ref: '#/definitions/relation_handler.FollowResponse'
+            allOf:
+            - $ref: '#/definitions/utils.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/relation_handler.FollowResponse'
+              type: object
         "400":
           description: Bad request
           schema:
-            additionalProperties:
-              type: string
-            type: object
+            $ref: '#/definitions/utils.ErrorResponse'
         "401":
           description: Unauthorized
           schema:
-            additionalProperties:
-              type: string
-            type: object
+            $ref: '#/definitions/utils.ErrorResponse'
         "404":
           description: User not found
           schema:
-            additionalProperties:
-              type: string
-            type: object
+            $ref: '#/definitions/utils.ErrorResponse'
         "409":
           description: Already following
           schema:
-            additionalProperties:
-              type: string
-            type: object
+            $ref: '#/definitions/utils.ErrorResponse'
         "500":
           description: Internal server error
           schema:
-            additionalProperties:
-              type: string
-            type: object
+            $ref: '#/definitions/utils.ErrorResponse'
+        "503":
+          description: Required service unavailable
+          schema:
+            $ref: '#/definitions/utils.ErrorResponse'
       security:
       - BearerAuth: []
       summary: Follow user
@@ -1462,31 +1513,32 @@ paths:
         "200":
           description: Unfollowed successfully
           schema:
-            $ref: '#/definitions/relation_handler.UnfollowResponse'
+            allOf:
+            - $ref: '#/definitions/utils.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/relation_handler.UnfollowResponse'
+              type: object
         "400":
           description: Bad request
           schema:
-            additionalProperties:
-              type: string
-            type: object
+            $ref: '#/definitions/utils.ErrorResponse'
         "401":
           description: Unauthorized
           schema:
-            additionalProperties:
-              type: string
-            type: object
+            $ref: '#/definitions/utils.ErrorResponse'
         "404":
           description: User not found or relation not found
           schema:
-            additionalProperties:
-              type: string
-            type: object
+            $ref: '#/definitions/utils.ErrorResponse'
         "500":
           description: Internal server error
           schema:
-            additionalProperties:
-              type: string
-            type: object
+            $ref: '#/definitions/utils.ErrorResponse'
+        "503":
+          description: Required service unavailable
+          schema:
+            $ref: '#/definitions/utils.ErrorResponse'
       security:
       - BearerAuth: []
       summary: Unfollow user
@@ -1510,43 +1562,40 @@ paths:
         "200":
           description: User updated successfully
           schema:
-            $ref: '#/definitions/user_handler.UpdateUserResponse'
+            allOf:
+            - $ref: '#/definitions/utils.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/user_handler.UpdateUserResponse'
+              type: object
         "400":
           description: Bad request
           schema:
-            additionalProperties:
-              type: string
-            type: object
+            $ref: '#/definitions/utils.ErrorResponse'
         "401":
           description: Unauthorized
           schema:
-            additionalProperties:
-              type: string
-            type: object
+            $ref: '#/definitions/utils.ErrorResponse'
         "403":
           description: Operation not allowed
           schema:
-            additionalProperties:
-              type: string
-            type: object
+            $ref: '#/definitions/utils.ErrorResponse'
         "404":
           description: User not found
           schema:
-            additionalProperties:
-              type: string
-            type: object
+            $ref: '#/definitions/utils.ErrorResponse'
         "409":
           description: Username or email already exists
           schema:
-            additionalProperties:
-              type: string
-            type: object
+            $ref: '#/definitions/utils.ErrorResponse'
         "500":
           description: Internal server error
           schema:
-            additionalProperties:
-              type: string
-            type: object
+            $ref: '#/definitions/utils.ErrorResponse'
+        "503":
+          description: Required service unavailable
+          schema:
+            $ref: '#/definitions/utils.ErrorResponse'
       security:
       - BearerAuth: []
       summary: Update user information
@@ -1567,33 +1616,27 @@ paths:
         "400":
           description: Bad request
           schema:
-            additionalProperties:
-              type: string
-            type: object
+            $ref: '#/definitions/utils.ErrorResponse'
         "401":
           description: Unauthorized
           schema:
-            additionalProperties:
-              type: string
-            type: object
+            $ref: '#/definitions/utils.ErrorResponse'
         "403":
           description: Operation not allowed
           schema:
-            additionalProperties:
-              type: string
-            type: object
+            $ref: '#/definitions/utils.ErrorResponse'
         "404":
           description: User not found
           schema:
-            additionalProperties:
-              type: string
-            type: object
+            $ref: '#/definitions/utils.ErrorResponse'
         "500":
           description: Internal server error
           schema:
-            additionalProperties:
-              type: string
-            type: object
+            $ref: '#/definitions/utils.ErrorResponse'
+        "503":
+          description: Required service unavailable
+          schema:
+            $ref: '#/definitions/utils.ErrorResponse'
       security:
       - BearerAuth: []
       summary: Delete user by ID
@@ -1613,31 +1656,24 @@ paths:
         "200":
           description: User information
           schema:
-            $ref: '#/definitions/user_handler.GetUserResponse'
+            allOf:
+            - $ref: '#/definitions/utils.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/user_handler.GetUserResponse'
+              type: object
         "400":
           description: Bad request
           schema:
-            additionalProperties:
-              type: string
-            type: object
-        "401":
-          description: Unauthorized
-          schema:
-            additionalProperties:
-              type: string
-            type: object
+            $ref: '#/definitions/utils.ErrorResponse'
         "404":
           description: User not found
           schema:
-            additionalProperties:
-              type: string
-            type: object
+            $ref: '#/definitions/utils.ErrorResponse'
         "500":
           description: Internal server error
           schema:
-            additionalProperties:
-              type: string
-            type: object
+            $ref: '#/definitions/utils.ErrorResponse'
       summary: Get user by ID
       tags:
       - users
@@ -1658,36 +1694,32 @@ paths:
       responses:
         "200":
           description: Avatar updated successfully
+          schema:
+            $ref: '#/definitions/utils.StatusResponse'
         "400":
           description: Bad request
           schema:
-            additionalProperties:
-              type: string
-            type: object
+            $ref: '#/definitions/utils.ErrorResponse'
         "401":
           description: Unauthorized
           schema:
-            additionalProperties:
-              type: string
-            type: object
+            $ref: '#/definitions/utils.ErrorResponse'
         "403":
           description: Operation not allowed
           schema:
-            additionalProperties:
-              type: string
-            type: object
+            $ref: '#/definitions/utils.ErrorResponse'
         "404":
           description: User not found
           schema:
-            additionalProperties:
-              type: string
-            type: object
+            $ref: '#/definitions/utils.ErrorResponse'
         "500":
           description: Internal server error
           schema:
-            additionalProperties:
-              type: string
-            type: object
+            $ref: '#/definitions/utils.ErrorResponse'
+        "503":
+          description: Required service unavailable
+          schema:
+            $ref: '#/definitions/utils.ErrorResponse'
       security:
       - BearerAuth: []
       summary: Update user avatar
@@ -1708,31 +1740,24 @@ paths:
         "200":
           description: User information
           schema:
-            $ref: '#/definitions/user_handler.GetUserByEmailResponse'
+            allOf:
+            - $ref: '#/definitions/utils.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/user_handler.GetUserByEmailResponse'
+              type: object
         "400":
           description: Bad request
           schema:
-            additionalProperties:
-              type: string
-            type: object
-        "401":
-          description: Unauthorized
-          schema:
-            additionalProperties:
-              type: string
-            type: object
+            $ref: '#/definitions/utils.ErrorResponse'
         "404":
           description: User not found
           schema:
-            additionalProperties:
-              type: string
-            type: object
+            $ref: '#/definitions/utils.ErrorResponse'
         "500":
           description: Internal server error
           schema:
-            additionalProperties:
-              type: string
-            type: object
+            $ref: '#/definitions/utils.ErrorResponse'
       summary: Get user by email
       tags:
       - users
@@ -1759,25 +1784,20 @@ paths:
         "200":
           description: Search results
           schema:
-            $ref: '#/definitions/user_handler.SearchUsersResponse'
+            allOf:
+            - $ref: '#/definitions/utils.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/user_handler.SearchUsersResponse'
+              type: object
         "400":
           description: Bad request
           schema:
-            additionalProperties:
-              type: string
-            type: object
-        "401":
-          description: Unauthorized
-          schema:
-            additionalProperties:
-              type: string
-            type: object
+            $ref: '#/definitions/utils.ErrorResponse'
         "500":
           description: Internal server error
           schema:
-            additionalProperties:
-              type: string
-            type: object
+            $ref: '#/definitions/utils.ErrorResponse'
       summary: Search users
       tags:
       - users
@@ -1796,31 +1816,24 @@ paths:
         "200":
           description: User information
           schema:
-            $ref: '#/definitions/user_handler.GetUserByUsernameResponse'
+            allOf:
+            - $ref: '#/definitions/utils.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/user_handler.GetUserByUsernameResponse'
+              type: object
         "400":
           description: Bad request
           schema:
-            additionalProperties:
-              type: string
-            type: object
-        "401":
-          description: Unauthorized
-          schema:
-            additionalProperties:
-              type: string
-            type: object
+            $ref: '#/definitions/utils.ErrorResponse'
         "404":
           description: User not found
           schema:
-            additionalProperties:
-              type: string
-            type: object
+            $ref: '#/definitions/utils.ErrorResponse'
         "500":
           description: Internal server error
           schema:
-            additionalProperties:
-              type: string
-            type: object
+            $ref: '#/definitions/utils.ErrorResponse'
       summary: Get user by username
       tags:
       - users

@@ -11,7 +11,6 @@
 // @license.name Apache 2.0
 // @license.url http://www.apache.org/licenses/LICENSE-2.0.html
 
-// @host localhost:8080
 // @BasePath /api/v1
 
 // @securityDefinitions.apikey BearerAuth
@@ -26,7 +25,6 @@ import (
 	"log/slog"
 	"net/http"
 	"pinstack-api-gateway/config"
-	_ "pinstack-api-gateway/docs"
 	auth_client "pinstack-api-gateway/internal/clients/auth"
 	notification_client "pinstack-api-gateway/internal/clients/notification"
 	post_client "pinstack-api-gateway/internal/clients/post"

@@ -39,18 +39,18 @@ type ListPostAuthor struct {
 
 // List godoc
 // @Summary List posts with filters
-// @Description Get a list of posts with optional filtering by author and date range
+// @Description Get a paginated list of posts with optional filtering by author
 // @Tags posts
 // @Accept json
 // @Produce json
 // @Param author_id query int false "Filter by author ID"
-// @Param created_after query string false "Filter posts created after this time (RFC3339 format)"
-// @Param created_before query string false "Filter posts created before this time (RFC3339 format)"
+// @Param created_after query string false "Validated as RFC3339 but does not filter results"
+// @Param created_before query string false "Validated as RFC3339 but does not filter results"
 // @Param offset query int false "Pagination offset"
 // @Param limit query int false "Pagination limit"
-// @Success 200 {object} ListPostsResponse "List of posts"
-// @Failure 400 {object} map[string]string "Bad request"
-// @Failure 500 {object} map[string]string "Internal server error"
+// @Success 200 {object} utils.Response{data=ListPostsResponse} "List of posts"
+// @Failure 400 {object} utils.ErrorResponse "Bad request"
+// @Failure 500 {object} utils.ErrorResponse "Internal server error"
 // @Router /posts/list [get]
 func (h *PostHandler) List(w http.ResponseWriter, r *http.Request) {
 	query := r.URL.Query()

@@ -31,12 +31,13 @@ type UpdatePasswordResponse struct {
 // @Produce json
 // @Security BearerAuth
 // @Param request body UpdatePasswordRequest true "Password update data"
-// @Success 200 {object} UpdatePasswordResponse "Password updated successfully"
-// @Failure 400 {object} map[string]string "Bad request"
-// @Failure 401 {object} map[string]string "Unauthorized"
-// @Failure 403 {object} map[string]string "Forbidden"
-// @Failure 404 {object} map[string]string "User not found"
-// @Failure 500 {object} map[string]string "Internal server error"
+// @Success 200 {object} utils.Response{data=UpdatePasswordResponse} "Password updated successfully"
+// @Failure 400 {object} utils.ErrorResponse "Bad request"
+// @Failure 401 {object} utils.ErrorResponse "Unauthorized"
+// @Failure 403 {object} utils.ErrorResponse "Forbidden"
+// @Failure 404 {object} utils.ErrorResponse "User not found"
+// @Failure 500 {object} utils.ErrorResponse "Internal server error"
+// @Failure 503 {object} utils.ErrorResponse "Required service unavailable"
 // @Router /auth/update-password [post]
 func (h *AuthHandler) UpdatePassword(w http.ResponseWriter, r *http.Request) {
 	var req UpdatePasswordRequest

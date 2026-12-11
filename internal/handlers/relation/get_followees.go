@@ -28,10 +28,10 @@ type GetFolloweesResponse struct {
 // @Param user_id path int true "User ID"
 // @Param limit query int false "Limit for pagination" default(20)
 // @Param page query int false "Page number" default(1)
-// @Success 200 {object} GetFolloweesResponse "Followees retrieved successfully"
-// @Failure 400 {object} map[string]string "Bad request"
-// @Failure 404 {object} map[string]string "User not found"
-// @Failure 500 {object} map[string]string "Internal server error"
+// @Success 200 {object} utils.Response{data=GetFolloweesResponse} "Followees retrieved successfully"
+// @Failure 400 {object} utils.ErrorResponse "Bad request"
+// @Failure 404 {object} utils.ErrorResponse "User not found"
+// @Failure 500 {object} utils.ErrorResponse "Internal server error"
 // @Router /relation/{user_id}/followees [get]
 func (h *RelationHandler) GetFollowees(w http.ResponseWriter, r *http.Request) {
 	userIDStr := chi.URLParam(r, "user_id")

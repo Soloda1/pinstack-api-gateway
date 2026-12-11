@@ -28,12 +28,13 @@ type FollowResponse struct {
 // @Produce json
 // @Security BearerAuth
 // @Param request body FollowRequest true "Follow request"
-// @Success 200 {object} FollowResponse "Followed successfully"
-// @Failure 400 {object} map[string]string "Bad request"
-// @Failure 401 {object} map[string]string "Unauthorized"
-// @Failure 404 {object} map[string]string "User not found"
-// @Failure 409 {object} map[string]string "Already following"
-// @Failure 500 {object} map[string]string "Internal server error"
+// @Success 200 {object} utils.Response{data=FollowResponse} "Followed successfully"
+// @Failure 400 {object} utils.ErrorResponse "Bad request"
+// @Failure 401 {object} utils.ErrorResponse "Unauthorized"
+// @Failure 404 {object} utils.ErrorResponse "User not found"
+// @Failure 409 {object} utils.ErrorResponse "Already following"
+// @Failure 500 {object} utils.ErrorResponse "Internal server error"
+// @Failure 503 {object} utils.ErrorResponse "Required service unavailable"
 // @Router /relation/follow [post]
 func (h *RelationHandler) Follow(w http.ResponseWriter, r *http.Request) {
 	var req FollowRequest

@@ -26,10 +26,11 @@ type LogoutRequest struct {
 // @Accept json
 // @Produce json
 // @Param request body LogoutRequest true "Logout data"
-// @Success 200 {object} map[string]string "Successful logout"
-// @Failure 400 {object} map[string]string "Bad request"
-// @Failure 401 {object} map[string]string "Invalid refresh token"
-// @Failure 500 {object} map[string]string "Internal server error"
+// @Success 200 {object} utils.StatusResponse "Successful logout"
+// @Failure 400 {object} utils.ErrorResponse "Bad request"
+// @Failure 401 {object} utils.ErrorResponse "Invalid refresh token"
+// @Failure 404 {object} utils.ErrorResponse "Not Found"
+// @Failure 500 {object} utils.ErrorResponse "Internal server error"
 // @Router /auth/logout [post]
 func (h *AuthHandler) Logout(w http.ResponseWriter, r *http.Request) {
 	var req LogoutRequest

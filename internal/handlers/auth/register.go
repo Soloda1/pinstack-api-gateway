@@ -34,10 +34,10 @@ type RegisterResponse struct {
 // @Accept json
 // @Produce json
 // @Param request body RegisterRequest true "User registration data"
-// @Success 201 {object} RegisterResponse "Successful registration"
-// @Failure 400 {object} map[string]string "Bad request"
-// @Failure 409 {object} map[string]string "User already exists"
-// @Failure 500 {object} map[string]string "Internal server error"
+// @Success 201 {object} utils.Response{data=RegisterResponse} "Successful registration"
+// @Failure 400 {object} utils.ErrorResponse "Bad request"
+// @Failure 409 {object} utils.ErrorResponse "User already exists"
+// @Failure 500 {object} utils.ErrorResponse "Internal server error"
 // @Router /auth/register [post]
 func (h *AuthHandler) Register(w http.ResponseWriter, r *http.Request) {
 	var req RegisterRequest

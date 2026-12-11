@@ -39,9 +39,12 @@ type GetUserNotificationFeedResponse struct {
 // @Security BearerAuth
 // @Param page query int false "Page number (default: 1)"
 // @Param limit query int false "Items per page (default: 10)"
-// @Success 200 {object} GetUserNotificationFeedSwaggerResponse "User notification feed"
-// @Failure 400 {object} map[string]string "Bad request"
-// @Failure 500 {object} map[string]string "Internal server error"
+// @Success 200 {object} utils.Response{data=GetUserNotificationFeedSwaggerResponse} "User notification feed"
+// @Failure 400 {object} utils.ErrorResponse "Bad request"
+// @Failure 401 {object} utils.ErrorResponse "Unauthorized"
+// @Failure 404 {object} utils.ErrorResponse "Not Found"
+// @Failure 500 {object} utils.ErrorResponse "Internal server error"
+// @Failure 503 {object} utils.ErrorResponse "Required service unavailable"
 // @Router /notification/feed [get]
 func (h *NotificationHandler) GetUserNotificationFeed(w http.ResponseWriter, r *http.Request) {
 	pageStr := r.URL.Query().Get("page")

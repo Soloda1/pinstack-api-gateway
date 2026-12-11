@@ -51,10 +51,10 @@ type GetPostTag struct {
 // @Tags posts
 // @Produce json
 // @Param id path string true "Post ID"
-// @Success 200 {object} GetPostResponse "Post information"
-// @Failure 400 {object} map[string]string "Bad request"
-// @Failure 404 {object} map[string]string "Post not found"
-// @Failure 500 {object} map[string]string "Internal server error"
+// @Success 200 {object} utils.Response{data=GetPostResponse} "Post information"
+// @Failure 400 {object} utils.ErrorResponse "Bad request"
+// @Failure 404 {object} utils.ErrorResponse "Post not found"
+// @Failure 500 {object} utils.ErrorResponse "Internal server error"
 // @Router /posts/{id} [get]
 func (h *PostHandler) Get(w http.ResponseWriter, r *http.Request) {
 	idStr := chi.URLParam(r, "id")

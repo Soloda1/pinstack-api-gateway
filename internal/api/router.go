@@ -3,6 +3,7 @@ package api
 import (
 	"net/http"
 	"pinstack-api-gateway/config"
+	"pinstack-api-gateway/docs"
 	auth_client "pinstack-api-gateway/internal/clients/auth"
 	notification_client "pinstack-api-gateway/internal/clients/notification"
 	post_client "pinstack-api-gateway/internal/clients/post"
@@ -58,6 +59,7 @@ func (r *Router) Setup(cfg *config.Config) {
 
 	jwtMiddleware := middlewares.JWTValidationMiddleware(cfg.JWT.Secret, r.userClient, r.log)
 
+	r.router.Get("/swagger/doc.json", docs.ServeJSON)
 	r.router.Get("/swagger/*", httpSwagger.WrapHandler)
 
 	r.router.Route("/api/v1", func(v1 chi.Router) {

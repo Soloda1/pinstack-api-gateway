@@ -26,11 +26,10 @@ type GetUserByEmailResponse struct {
 // @Tags users
 // @Produce json
 // @Param email path string true "User email"
-// @Success 200 {object} GetUserByEmailResponse "User information"
-// @Failure 400 {object} map[string]string "Bad request"
-// @Failure 401 {object} map[string]string "Unauthorized"
-// @Failure 404 {object} map[string]string "User not found"
-// @Failure 500 {object} map[string]string "Internal server error"
+// @Success 200 {object} utils.Response{data=GetUserByEmailResponse} "User information"
+// @Failure 400 {object} utils.ErrorResponse "Bad request"
+// @Failure 404 {object} utils.ErrorResponse "User not found"
+// @Failure 500 {object} utils.ErrorResponse "Internal server error"
 // @Router /users/email/{email} [get]
 func (h *UserHandler) GetUserByEmail(w http.ResponseWriter, r *http.Request) {
 	email := chi.URLParam(r, "email")

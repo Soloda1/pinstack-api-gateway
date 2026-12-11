@@ -23,9 +23,11 @@ type ReadAllUserNotificationsResponse struct {
 // @Accept json
 // @Produce json
 // @Security BearerAuth
-// @Success 200 {object} ReadAllUserNotificationsResponse "All notifications marked as read"
-// @Failure 404 {object} map[string]string "Notification not found"
-// @Failure 500 {object} map[string]string "Internal server error"
+// @Success 200 {object} utils.Response{data=ReadAllUserNotificationsResponse} "All notifications marked as read"
+// @Failure 401 {object} utils.ErrorResponse "Unauthorized"
+// @Failure 404 {object} utils.ErrorResponse "Notification not found"
+// @Failure 500 {object} utils.ErrorResponse "Internal server error"
+// @Failure 503 {object} utils.ErrorResponse "Required service unavailable"
 // @Router /notification/read-all [put]
 func (h *NotificationHandler) ReadAllUserNotifications(w http.ResponseWriter, r *http.Request) {
 	claims, err := middlewares.GetClaimsFromContext(r.Context())

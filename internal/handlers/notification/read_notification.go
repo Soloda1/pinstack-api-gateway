@@ -25,12 +25,14 @@ type ReadNotificationResponse struct {
 // @Produce json
 // @Security BearerAuth
 // @Param notification_id path int true "Notification ID"
-// @Success 200 {object} ReadNotificationResponse "Notification marked as read"
-// @Failure 400 {object} map[string]string "Bad request"
-// @Failure 401 {object} map[string]string "Unauthorized"
-// @Failure 403 {object} map[string]string "Forbidden"
-// @Failure 404 {object} map[string]string "Notification not found"
-// @Failure 500 {object} map[string]string "Internal server error"
+// @Success 200 {object} utils.Response{data=ReadNotificationResponse} "Notification marked as read"
+// @Failure 400 {object} utils.ErrorResponse "Bad request"
+// @Failure 401 {object} utils.ErrorResponse "Unauthorized"
+// @Failure 403 {object} utils.ErrorResponse "Forbidden"
+// @Failure 404 {object} utils.ErrorResponse "Notification not found"
+// @Failure 500 {object} utils.ErrorResponse "Internal server error"
+// @Failure 503 {object} utils.ErrorResponse "Required service unavailable"
+// @Failure 504 {object} utils.ErrorResponse "Gateway Timeout"
 // @Router /notification/{notification_id}/read [put]
 func (h *NotificationHandler) ReadNotification(w http.ResponseWriter, r *http.Request) {
 	notificationIDStr := chi.URLParam(r, "notification_id")
