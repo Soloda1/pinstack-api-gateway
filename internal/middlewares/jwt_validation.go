@@ -59,7 +59,7 @@ func JWTValidationMiddleware(secretKey string, users user_client.UserClient, log
 			})
 
 			if err != nil {
-				entry.Error("token validation failed", slog.String("error", err.Error()))
+				entry.Error("token validation failed")
 				switch {
 				case errors.Is(err, jwt.ErrTokenExpired):
 					utils.SendError(w, http.StatusUnauthorized, custom_errors.ErrTokenExpired.Error())

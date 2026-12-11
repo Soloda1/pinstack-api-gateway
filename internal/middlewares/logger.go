@@ -24,10 +24,6 @@ func RequestLoggerMiddleware(log *logger.Logger) func(next http.Handler) http.Ha
 				slog.String("user_agent", r.UserAgent()),
 			)
 
-			if r.URL.RawQuery != "" {
-				entry = entry.With(slog.String("rawQuery", r.URL.RawQuery))
-			}
-
 			entry.Info("request started")
 
 			t1 := time.Now()

@@ -54,7 +54,6 @@ type ListPostAuthor struct {
 // @Router /posts/list [get]
 func (h *PostHandler) List(w http.ResponseWriter, r *http.Request) {
 	query := r.URL.Query()
-	h.log.Debug("query info", slog.Any("query", query))
 	var authorID *int64
 	if authorIDStr := query.Get("author_id"); authorIDStr != "" {
 		id, err := strconv.ParseInt(authorIDStr, 10, 64)

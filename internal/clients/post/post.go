@@ -26,7 +26,7 @@ func NewPostClient(conn *grpc.ClientConn, log *logger.Logger) PostClient {
 }
 
 func (c *postClient) CreatePost(ctx context.Context, post *models.CreatePostDTO) (*models.PostDetailed, error) {
-	c.log.Debug("Creating post", slog.String("title", post.Title))
+	c.log.Debug("Creating post", slog.Int64("author_id", post.AuthorID))
 	resp, err := c.client.CreatePost(ctx, models.CreatePostDTOToProto(post))
 	if err != nil {
 		c.log.Error("Failed to create post", slog.String("error", err.Error()))
@@ -40,7 +40,7 @@ func (c *postClient) CreatePost(ctx context.Context, post *models.CreatePostDTO)
 		}
 		return nil, custom_errors.ErrExternalServiceError
 	}
-	c.log.Debug("response client post", slog.Any("post", post))
+	c.log.Debug("Post created", slog.Int64("post_id", resp.GetId()))
 	return models.PostDetailedFromProto(resp), nil
 }
 

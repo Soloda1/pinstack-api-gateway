@@ -85,7 +85,6 @@ func (h *PostHandler) Create(w http.ResponseWriter, r *http.Request) {
 		utils.SendError(w, http.StatusUnauthorized, custom_errors.ErrUnauthenticated.Error())
 		return
 	}
-	h.log.Debug("requested model", slog.Any("model", req))
 
 	validate := validator.New()
 	if err := validate.Struct(req); err != nil {
@@ -111,7 +110,7 @@ func (h *PostHandler) Create(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	h.log.Debug("creating post", slog.Any("model", modelReq))
+	h.log.Debug("creating post", slog.Int64("author_id", claims.UserID), slog.Int("media_count", len(req.MediaItems)))
 
 	// Resolve the profile before CreatePost can commit the publication.
 	author, err := h.userClient.GetUser(r.Context(), modelReq.AuthorID)
@@ -154,7 +153,7 @@ func (h *PostHandler) Create(w http.ResponseWriter, r *http.Request) {
 		utils.SendError(w, http.StatusInternalServerError, custom_errors.ErrExternalServiceError.Error())
 		return
 	}
-	h.log.Debug("created post", slog.Any("post", post))
+	h.log.Debug("created post", slog.Int64("post_id", post.Post.ID))
 	resp := CreatePostResponse{
 		ID:        post.Post.ID,
 		Title:     post.Post.Title,
