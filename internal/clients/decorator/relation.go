@@ -56,6 +56,23 @@ func (c *RelationClientWithMetrics) Unfollow(ctx context.Context, followerID, fo
 	return c.client.Unfollow(ctx, followerID, followeeID)
 }
 
+func (c *RelationClientWithMetrics) ListFolloweeIDs(ctx context.Context, followerID, afterID int64, limit int32) (ids []int64, next int64, err error) {
+	start := time.Now()
+	defer func() {
+		duration := time.Since(start)
+		status := "success"
+		if err != nil {
+			status = "error"
+		}
+		c.metricsProvider.IncGRPCClientRequestsTotal("relation-service", "ListFolloweeIDs", status)
+		c.metricsProvider.ObserveGRPCClientRequestDuration("relation-service", "ListFolloweeIDs", duration)
+		c.metricsProvider.IncProxyRequestsTotal("relation-service", "/feed", status)
+		c.metricsProvider.ObserveProxyRequestDuration("relation-service", "/feed", duration)
+	}()
+
+	return c.client.ListFolloweeIDs(ctx, followerID, afterID, limit)
+}
+
 func (c *RelationClientWithMetrics) GetFollowers(ctx context.Context, followeeID int64, limit, page int32) (users []*models.RelationUser, total int64, err error) {
 	start := time.Now()
 	defer func() {

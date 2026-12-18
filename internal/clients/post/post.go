@@ -11,6 +11,7 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
 type postClient struct {
@@ -82,6 +83,40 @@ func (c *postClient) ListPosts(ctx context.Context, filters *models.PostFilters)
 		posts = append(posts, models.PostDetailedFromProto(p))
 	}
 	return posts, resp.Total, nil
+}
+
+func (c *postClient) ListPostsByAuthors(ctx context.Context, authorIDs []int64, before *models.PostCursor, limit int32) ([]*models.PostDetailed, *models.PostCursor, error) {
+	req := &pb.ListPostsByAuthorsRequest{AuthorIds: authorIDs, Limit: limit}
+	if before != nil {
+		req.Before = &pb.PostCursor{CreatedAt: timestamppb.New(before.CreatedAt), PostId: before.PostID}
+	}
+	resp, err := c.client.ListPostsByAuthors(ctx, req)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	posts := make([]*models.PostDetailed, 0, len(resp.GetPosts()))
+	for _, item := range resp.GetPosts() {
+		post := models.PostDetailedFromProto(item.GetPost())
+		if post == nil {
+			return nil, nil, status.Error(codes.Internal, "post service returned an empty feed item")
+		}
+		if author := item.GetAuthor(); author != nil {
+			post.Author = &models.User{
+				ID: post.Post.AuthorID, Username: author.GetUsername(), FullName: author.FullName, AvatarURL: author.AvatarUrl,
+			}
+		}
+		posts = append(posts, post)
+	}
+
+	var next *models.PostCursor
+	if cursor := resp.GetNextCursor(); cursor != nil {
+		if cursor.GetPostId() <= 0 || cursor.GetCreatedAt().CheckValid() != nil {
+			return nil, nil, status.Error(codes.Internal, "post service returned an invalid feed cursor")
+		}
+		next = &models.PostCursor{CreatedAt: cursor.GetCreatedAt().AsTime(), PostID: cursor.GetPostId()}
+	}
+	return posts, next, nil
 }
 
 func (c *postClient) UpdatePost(ctx context.Context, id int64, post *models.UpdatePostDTO) error {

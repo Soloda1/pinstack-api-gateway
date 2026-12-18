@@ -160,3 +160,13 @@ func (c *relationClient) GetFollowees(ctx context.Context, followerID int64, lim
 
 	return followees, resp.Total, nil
 }
+
+func (c *relationClient) ListFolloweeIDs(ctx context.Context, followerID, afterID int64, limit int32) ([]int64, int64, error) {
+	resp, err := c.client.ListFolloweeIDs(ctx, &pb.ListFolloweeIDsRequest{
+		FollowerId: followerID, AfterFolloweeId: afterID, Limit: limit,
+	})
+	if err != nil {
+		return nil, 0, err
+	}
+	return resp.GetFolloweeIds(), resp.GetNextAfterFolloweeId(), nil
+}

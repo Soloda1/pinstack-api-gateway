@@ -85,6 +85,16 @@ definitions:
       message:
         type: string
     type: object
+  feed_handler.Response:
+    properties:
+      next_cursor:
+        type: string
+        x-nullable: true
+      posts:
+        items:
+          $ref: '#/definitions/post_handler.ListPostItem'
+        type: array
+    type: object
   models.NotificationSwagger:
     properties:
       created_at:
@@ -821,6 +831,60 @@ paths:
       summary: Update user password
       tags:
       - auth
+  /feed:
+    get:
+      description: Posts are ordered by creation time and ID, newest first. Omit cursor
+        for the first page. An empty feed returns an empty posts array and a null
+        next_cursor.
+      parameters:
+      - default: 20
+        description: Maximum number of posts
+        in: query
+        maximum: 100
+        minimum: 1
+        name: limit
+        type: integer
+      - description: The next_cursor returned by the previous page
+        in: query
+        name: cursor
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Feed page
+          schema:
+            allOf:
+            - $ref: '#/definitions/utils.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/feed_handler.Response'
+              type: object
+        "400":
+          description: Invalid pagination parameters
+          schema:
+            $ref: '#/definitions/utils.ErrorResponse'
+        "401":
+          description: Invalid or missing access token
+          schema:
+            $ref: '#/definitions/utils.ErrorResponse'
+        "500":
+          description: Internal service error
+          schema:
+            $ref: '#/definitions/utils.ErrorResponse'
+        "503":
+          description: A required service is unavailable
+          schema:
+            $ref: '#/definitions/utils.ErrorResponse'
+        "504":
+          description: Timed out waiting for a service
+          schema:
+            $ref: '#/definitions/utils.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: List posts from followed accounts
+      tags:
+      - feed
   /notification/{notification_id}:
     delete:
       consumes:

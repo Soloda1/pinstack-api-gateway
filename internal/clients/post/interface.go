@@ -9,6 +9,7 @@ type PostClient interface {
 	CreatePost(ctx context.Context, post *models.CreatePostDTO) (*models.PostDetailed, error)
 	GetPostByID(ctx context.Context, id int64) (*models.PostDetailed, error)
 	ListPosts(ctx context.Context, filters *models.PostFilters) ([]*models.PostDetailed, int64, error)
+	ListPostsByAuthors(ctx context.Context, authorIDs []int64, before *models.PostCursor, limit int32) ([]*models.PostDetailed, *models.PostCursor, error)
 	UpdatePost(ctx context.Context, id int64, post *models.UpdatePostDTO) error
 	DeletePost(ctx context.Context, userID int64, id int64) error
 }

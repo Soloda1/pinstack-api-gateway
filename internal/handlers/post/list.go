@@ -148,14 +148,6 @@ func (h *PostHandler) List(w http.ResponseWriter, r *http.Request) {
 		Total: total,
 	}
 	for i, p := range posts {
-		item := ListPostItem{
-			ID:        p.Post.ID,
-			Title:     p.Post.Title,
-			Content:   p.Post.Content,
-			CreatedAt: p.Post.CreatedAt.Format("2006-01-02T15:04:05Z07:00"),
-			UpdatedAt: p.Post.UpdatedAt.Format("2006-01-02T15:04:05Z07:00"),
-		}
-
 		author, err := h.userClient.GetUser(r.Context(), p.Post.AuthorID)
 		if err != nil {
 			switch {
@@ -168,36 +160,47 @@ func (h *PostHandler) List(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		}
-
-		item.Author = &ListPostAuthor{
-			ID:        author.ID,
-			Username:  author.Username,
-			FullName:  author.FullName,
-			AvatarURL: author.AvatarURL,
-		}
-
-		if len(p.Media) > 0 {
-			item.Media = make([]PostMediaResponse, len(p.Media))
-			for j, m := range p.Media {
-				item.Media[j] = PostMediaResponse{
-					ID:       m.ID,
-					URL:      m.URL,
-					Type:     string(m.Type),
-					Position: m.Position,
-				}
-			}
-		}
-
-		if len(p.Tags) > 0 {
-			item.Tags = make([]TagResponse, len(p.Tags))
-			for k, t := range p.Tags {
-				item.Tags[k] = TagResponse{
-					ID:   t.ID,
-					Name: t.Name,
-				}
-			}
-		}
-		resp.Posts[i] = item
+		resp.Posts[i] = NewListPostItem(p, author)
 	}
 	utils.Send(w, http.StatusOK, resp)
+}
+
+func NewListPostItem(p *models.PostDetailed, author *models.User) ListPostItem {
+	item := ListPostItem{
+		ID:        p.Post.ID,
+		Title:     p.Post.Title,
+		Content:   p.Post.Content,
+		CreatedAt: p.Post.CreatedAt.Format("2006-01-02T15:04:05Z07:00"),
+		UpdatedAt: p.Post.UpdatedAt.Format("2006-01-02T15:04:05Z07:00"),
+	}
+
+	item.Author = &ListPostAuthor{
+		ID:        author.ID,
+		Username:  author.Username,
+		FullName:  author.FullName,
+		AvatarURL: author.AvatarURL,
+	}
+
+	if len(p.Media) > 0 {
+		item.Media = make([]PostMediaResponse, len(p.Media))
+		for j, m := range p.Media {
+			item.Media[j] = PostMediaResponse{
+				ID:       m.ID,
+				URL:      m.URL,
+				Type:     string(m.Type),
+				Position: m.Position,
+			}
+		}
+	}
+
+	if len(p.Tags) > 0 {
+		item.Tags = make([]TagResponse, len(p.Tags))
+		for k, t := range p.Tags {
+			item.Tags[k] = TagResponse{
+				ID:   t.ID,
+				Name: t.Name,
+			}
+		}
+	}
+	return item
 }

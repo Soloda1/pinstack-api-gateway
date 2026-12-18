@@ -73,6 +73,23 @@ func (c *PostClientWithMetrics) ListPosts(ctx context.Context, filters *models.P
 	return c.client.ListPosts(ctx, filters)
 }
 
+func (c *PostClientWithMetrics) ListPostsByAuthors(ctx context.Context, authorIDs []int64, before *models.PostCursor, limit int32) (posts []*models.PostDetailed, next *models.PostCursor, err error) {
+	start := time.Now()
+	defer func() {
+		duration := time.Since(start)
+		status := "success"
+		if err != nil {
+			status = "error"
+		}
+		c.metricsProvider.IncGRPCClientRequestsTotal("post-service", "ListPostsByAuthors", status)
+		c.metricsProvider.ObserveGRPCClientRequestDuration("post-service", "ListPostsByAuthors", duration)
+		c.metricsProvider.IncProxyRequestsTotal("post-service", "/feed", status)
+		c.metricsProvider.ObserveProxyRequestDuration("post-service", "/feed", duration)
+	}()
+
+	return c.client.ListPostsByAuthors(ctx, authorIDs, before, limit)
+}
+
 func (c *PostClientWithMetrics) UpdatePost(ctx context.Context, id int64, post *models.UpdatePostDTO) (err error) {
 	start := time.Now()
 	defer func() {
