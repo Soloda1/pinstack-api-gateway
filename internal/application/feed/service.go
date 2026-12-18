@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"time"
 
 	"pinstack-api-gateway/internal/models"
 
@@ -11,7 +12,10 @@ import (
 	"google.golang.org/grpc/status"
 )
 
-const followeePageSize = 100
+const (
+	followeePageSize   = 100
+	feedRequestTimeout = 5 * time.Second
+)
 
 type FolloweeIDsLister interface {
 	ListFolloweeIDs(ctx context.Context, followerID, afterID int64, limit int32) ([]int64, int64, error)
@@ -31,6 +35,9 @@ func NewService(relations FolloweeIDsLister, posts PostsByAuthorsLister) *Servic
 }
 
 func (s *Service) List(ctx context.Context, viewerID int64, before *models.PostCursor, limit int32) ([]*models.PostDetailed, *models.PostCursor, error) {
+	ctx, cancel := context.WithTimeout(ctx, feedRequestTimeout)
+	defer cancel()
+
 	authorIDs, err := s.followeeIDs(ctx, viewerID)
 	if err != nil {
 		return nil, nil, err

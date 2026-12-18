@@ -5,6 +5,7 @@ import (
 	"errors"
 	"reflect"
 	"testing"
+	"time"
 
 	"pinstack-api-gateway/internal/models"
 
@@ -128,5 +129,38 @@ func TestServiceStopsBeforeCallingDependenciesWhenCanceled(t *testing.T) {
 	_, _, err := NewService(nil, nil).List(ctx, 7, nil, 20)
 	if !errors.Is(err, context.Canceled) {
 		t.Fatalf("err = %v", err)
+	}
+}
+
+func TestServiceUsesOneDeadlineForDependencies(t *testing.T) {
+	for _, shortParent := range []bool{false, true} {
+		ctx := t.Context()
+		started := time.Now()
+		limit := started.Add(feedRequestTimeout)
+		if shortParent {
+			limit = started.Add(time.Second)
+			var cancel context.CancelFunc
+			ctx, cancel = context.WithDeadline(ctx, limit)
+			defer cancel()
+		}
+		var followeesDeadline time.Time
+		relations := relationStub(func(ctx context.Context, _, _ int64, _ int32) ([]int64, int64, error) {
+			var ok bool
+			followeesDeadline, ok = ctx.Deadline()
+			if !ok || (shortParent && !followeesDeadline.Equal(limit)) || (!shortParent &&
+				(followeesDeadline.Before(limit) || followeesDeadline.After(time.Now().Add(feedRequestTimeout)))) {
+				t.Fatalf("unexpected dependency deadline: %v", followeesDeadline)
+			}
+			return []int64{12}, 0, nil
+		})
+		posts := postStub(func(ctx context.Context, _ []int64, _ *models.PostCursor, _ int32) ([]*models.PostDetailed, *models.PostCursor, error) {
+			if got, ok := ctx.Deadline(); !ok || !got.Equal(followeesDeadline) {
+				t.Fatalf("post deadline = %v, want %v", got, followeesDeadline)
+			}
+			return nil, nil, nil
+		})
+		if _, _, err := NewService(relations, posts).List(ctx, 7, nil, 20); err != nil {
+			t.Fatal(err)
+		}
 	}
 }
