@@ -20,7 +20,7 @@ type postClient struct {
 	log    *logger.Logger
 }
 
-func NewPostClient(conn *grpc.ClientConn, log *logger.Logger) PostClient {
+func NewPostClient(conn *grpc.ClientConn, log *logger.Logger) *postClient {
 	return &postClient{
 		client: pb.NewPostServiceClient(conn),
 		log:    log,

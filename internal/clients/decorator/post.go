@@ -15,7 +15,7 @@ type PostClientWithMetrics struct {
 	metricsProvider metrics.MetricsProvider
 }
 
-func NewPostClientWithMetrics(client post_client.PostClient, metricsProvider metrics.MetricsProvider) post_client.PostClient {
+func NewPostClientWithMetrics(client post_client.PostClient, metricsProvider metrics.MetricsProvider) *PostClientWithMetrics {
 	return &PostClientWithMetrics{
 		client:          client,
 		metricsProvider: metricsProvider,

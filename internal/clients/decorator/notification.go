@@ -15,7 +15,7 @@ type NotificationClientWithMetrics struct {
 	metricsProvider metrics.MetricsProvider
 }
 
-func NewNotificationClientWithMetrics(client notification_client.NotificationClient, metricsProvider metrics.MetricsProvider) notification_client.NotificationClient {
+func NewNotificationClientWithMetrics(client notification_client.NotificationClient, metricsProvider metrics.MetricsProvider) *NotificationClientWithMetrics {
 	return &NotificationClientWithMetrics{
 		client:          client,
 		metricsProvider: metricsProvider,

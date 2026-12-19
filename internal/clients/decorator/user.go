@@ -15,7 +15,7 @@ type UserClientWithMetrics struct {
 	metricsProvider metrics.MetricsProvider
 }
 
-func NewUserClientWithMetrics(client user_client.UserClient, metricsProvider metrics.MetricsProvider) user_client.UserClient {
+func NewUserClientWithMetrics(client user_client.UserClient, metricsProvider metrics.MetricsProvider) *UserClientWithMetrics {
 	return &UserClientWithMetrics{
 		client:          client,
 		metricsProvider: metricsProvider,

@@ -18,7 +18,7 @@ type relationClient struct {
 	log    *logger.Logger
 }
 
-func NewRelationClient(conn *grpc.ClientConn, log *logger.Logger) RelationClient {
+func NewRelationClient(conn *grpc.ClientConn, log *logger.Logger) *relationClient {
 	return &relationClient{
 		client: pb.NewRelationServiceClient(conn),
 		log:    log,

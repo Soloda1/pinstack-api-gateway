@@ -15,7 +15,7 @@ type RelationClientWithMetrics struct {
 	metricsProvider metrics.MetricsProvider
 }
 
-func NewRelationClientWithMetrics(client relation_client.RelationClient, metricsProvider metrics.MetricsProvider) relation_client.RelationClient {
+func NewRelationClientWithMetrics(client relation_client.RelationClient, metricsProvider metrics.MetricsProvider) *RelationClientWithMetrics {
 	return &RelationClientWithMetrics{
 		client:          client,
 		metricsProvider: metricsProvider,

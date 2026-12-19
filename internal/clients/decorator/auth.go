@@ -14,7 +14,7 @@ type AuthClientWithMetrics struct {
 	metricsProvider metrics.MetricsProvider
 }
 
-func NewAuthClientWithMetrics(client auth_client.AuthClient, metricsProvider metrics.MetricsProvider) auth_client.AuthClient {
+func NewAuthClientWithMetrics(client auth_client.AuthClient, metricsProvider metrics.MetricsProvider) *AuthClientWithMetrics {
 	return &AuthClientWithMetrics{
 		client:          client,
 		metricsProvider: metricsProvider,

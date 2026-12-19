@@ -17,7 +17,7 @@ type authClient struct {
 	log    *logger.Logger
 }
 
-func NewAuthClient(conn *grpc.ClientConn, log *logger.Logger) AuthClient {
+func NewAuthClient(conn *grpc.ClientConn, log *logger.Logger) *authClient {
 	return &authClient{
 		client: pb.NewAuthServiceClient(conn),
 		log:    log,

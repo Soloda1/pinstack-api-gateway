@@ -17,7 +17,7 @@ type userClient struct {
 	log    *logger.Logger
 }
 
-func NewUserClient(conn *grpc.ClientConn, log *logger.Logger) UserClient {
+func NewUserClient(conn *grpc.ClientConn, log *logger.Logger) *userClient {
 	return &userClient{
 		client: pb.NewUserServiceClient(conn),
 		log:    log,

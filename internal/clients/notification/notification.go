@@ -18,7 +18,7 @@ type notificationClient struct {
 	log    *logger.Logger
 }
 
-func NewNotificationClient(conn *grpc.ClientConn, log *logger.Logger) NotificationClient {
+func NewNotificationClient(conn *grpc.ClientConn, log *logger.Logger) *notificationClient {
 	return &notificationClient{
 		client: pb.NewNotificationServiceClient(conn),
 		log:    log,
