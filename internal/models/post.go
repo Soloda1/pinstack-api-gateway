@@ -23,19 +23,21 @@ type PostMediaInput struct {
 }
 
 type Post struct {
-	ID        int64     `json:"id" validate:"required"`
-	AuthorID  int64     `json:"author_id" validate:"required"`
-	Title     string    `json:"title" validate:"required,min=1,max=255"`
-	Content   *string   `json:"content,omitempty"`
-	CreatedAt time.Time `json:"created_at" validate:"required"`
-	UpdatedAt time.Time `json:"updated_at" validate:"required"`
+	ID         int64     `json:"id" validate:"required"`
+	AuthorID   int64     `json:"author_id" validate:"required"`
+	Title      string    `json:"title" validate:"required,min=1,max=255"`
+	Content    *string   `json:"content,omitempty"`
+	CreatedAt  time.Time `json:"created_at" validate:"required"`
+	UpdatedAt  time.Time `json:"updated_at" validate:"required"`
+	LikesCount *int64    `json:"likes_count,omitempty"`
 }
 
 type PostDetailed struct {
-	Post   *Post        `json:"post,omitempty"`
-	Author *User        `json:"author,omitempty"`
-	Media  []*PostMedia `json:"media,omitempty"`
-	Tags   []*Tag       `json:"tags,omitempty"`
+	Post      *Post        `json:"post,omitempty"`
+	Author    *User        `json:"author,omitempty"`
+	Media     []*PostMedia `json:"media,omitempty"`
+	Tags      []*Tag       `json:"tags,omitempty"`
+	LikedByMe *bool        `json:"-"`
 }
 
 type PostFilters struct {
@@ -162,12 +164,13 @@ func PostDetailedFromProto(p *pb.Post) *PostDetailed {
 	}
 	return &PostDetailed{
 		Post: &Post{
-			ID:        p.Id,
-			AuthorID:  p.AuthorId,
-			Title:     p.Title,
-			Content:   ptrString(p.Content),
-			CreatedAt: pbTimestampToTime(p.CreatedAt),
-			UpdatedAt: pbTimestampToTime(p.UpdatedAt),
+			ID:         p.Id,
+			AuthorID:   p.AuthorId,
+			Title:      p.Title,
+			Content:    ptrString(p.Content),
+			CreatedAt:  pbTimestampToTime(p.CreatedAt),
+			UpdatedAt:  pbTimestampToTime(p.UpdatedAt),
+			LikesCount: p.LikesCount,
 		},
 		Media: media,
 		Tags:  tagsFromStrings(p.Tags),

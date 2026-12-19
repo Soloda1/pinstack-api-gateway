@@ -47,7 +47,7 @@ type feedRoutePost struct {
 	list func(*models.PostCursor, int32) ([]*models.PostDetailed, *models.PostCursor, error)
 }
 
-func (s feedRoutePost) ListPostsByAuthors(_ context.Context, _ []int64, cursor *models.PostCursor, limit int32) ([]*models.PostDetailed, *models.PostCursor, error) {
+func (s feedRoutePost) ListPostsByAuthors(_ context.Context, _ int64, _ []int64, cursor *models.PostCursor, limit int32) ([]*models.PostDetailed, *models.PostCursor, error) {
 	return s.list(cursor, limit)
 }
 

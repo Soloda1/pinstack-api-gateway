@@ -16,14 +16,15 @@ type GetPostRequest struct {
 }
 
 type GetPostResponse struct {
-	ID        int64           `json:"id"`
-	Author    *GetPostUser    `json:"author,omitempty"`
-	Title     string          `json:"title"`
-	Content   *string         `json:"content,omitempty"`
-	CreatedAt string          `json:"created_at"`
-	UpdatedAt string          `json:"updated_at"`
-	Media     []*GetPostMedia `json:"media,omitempty"`
-	Tags      []*GetPostTag   `json:"tags,omitempty"`
+	ID         int64           `json:"id"`
+	Author     *GetPostUser    `json:"author,omitempty"`
+	Title      string          `json:"title"`
+	Content    *string         `json:"content,omitempty"`
+	CreatedAt  string          `json:"created_at"`
+	UpdatedAt  string          `json:"updated_at"`
+	Media      []*GetPostMedia `json:"media,omitempty"`
+	Tags       []*GetPostTag   `json:"tags,omitempty"`
+	LikesCount *int64          `json:"likes_count,omitempty"`
 }
 
 type GetPostUser struct {
@@ -90,11 +91,12 @@ func (h *PostHandler) Get(w http.ResponseWriter, r *http.Request) {
 	}
 
 	resp := &GetPostResponse{
-		ID:        post.Post.ID,
-		Title:     post.Post.Title,
-		Content:   post.Post.Content,
-		CreatedAt: post.Post.CreatedAt.Format("2006-01-02T15:04:05Z07:00"),
-		UpdatedAt: post.Post.UpdatedAt.Format("2006-01-02T15:04:05Z07:00"),
+		ID:         post.Post.ID,
+		LikesCount: post.Post.LikesCount,
+		Title:      post.Post.Title,
+		Content:    post.Post.Content,
+		CreatedAt:  post.Post.CreatedAt.Format("2006-01-02T15:04:05Z07:00"),
+		UpdatedAt:  post.Post.UpdatedAt.Format("2006-01-02T15:04:05Z07:00"),
 	}
 
 	author, err := h.userClient.GetUser(r.Context(), post.Post.AuthorID)

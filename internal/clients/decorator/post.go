@@ -73,7 +73,7 @@ func (c *PostClientWithMetrics) ListPosts(ctx context.Context, filters *models.P
 	return c.client.ListPosts(ctx, filters)
 }
 
-func (c *PostClientWithMetrics) ListPostsByAuthors(ctx context.Context, authorIDs []int64, before *models.PostCursor, limit int32) (posts []*models.PostDetailed, next *models.PostCursor, err error) {
+func (c *PostClientWithMetrics) ListPostsByAuthors(ctx context.Context, viewerID int64, authorIDs []int64, before *models.PostCursor, limit int32) (posts []*models.PostDetailed, next *models.PostCursor, err error) {
 	start := time.Now()
 	defer func() {
 		duration := time.Since(start)
@@ -87,7 +87,7 @@ func (c *PostClientWithMetrics) ListPostsByAuthors(ctx context.Context, authorID
 		c.metricsProvider.ObserveProxyRequestDuration("post-service", "/feed", duration)
 	}()
 
-	return c.client.ListPostsByAuthors(ctx, authorIDs, before, limit)
+	return c.client.ListPostsByAuthors(ctx, viewerID, authorIDs, before, limit)
 }
 
 func (c *PostClientWithMetrics) UpdatePost(ctx context.Context, id int64, post *models.UpdatePostDTO) (err error) {
@@ -122,4 +122,16 @@ func (c *PostClientWithMetrics) DeletePost(ctx context.Context, userID int64, id
 	}()
 
 	return c.client.DeletePost(ctx, userID, id)
+}
+
+func (c *PostClientWithMetrics) recordPostRequest(method, path string, start time.Time, err error) {
+	duration := time.Since(start)
+	status := "success"
+	if err != nil {
+		status = "error"
+	}
+	c.metricsProvider.IncGRPCClientRequestsTotal("post-service", method, status)
+	c.metricsProvider.ObserveGRPCClientRequestDuration("post-service", method, duration)
+	c.metricsProvider.IncProxyRequestsTotal("post-service", path, status)
+	c.metricsProvider.ObserveProxyRequestDuration("post-service", path, duration)
 }

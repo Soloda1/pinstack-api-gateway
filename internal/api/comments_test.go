@@ -15,6 +15,7 @@ import (
 	"pinstack-api-gateway/config"
 	"pinstack-api-gateway/internal/clients/decorator"
 	post_client "pinstack-api-gateway/internal/clients/post"
+	relation_client "pinstack-api-gateway/internal/clients/relation"
 	user_client "pinstack-api-gateway/internal/clients/user"
 	comment_handler "pinstack-api-gateway/internal/handlers/comment"
 	"pinstack-api-gateway/internal/logger"
@@ -65,14 +66,19 @@ func (s commentRouteRPC) GetPost(ctx context.Context, req *pb.GetPostRequest) (*
 	return s.getPost(ctx, req)
 }
 
-type commentRouteMetrics struct{ feedRouteMetrics }
+type postRouteMetrics struct{ feedRouteMetrics }
 
-func (commentRouteMetrics) IncGRPCClientRequestsTotal(string, string, string)              {}
-func (commentRouteMetrics) ObserveGRPCClientRequestDuration(string, string, time.Duration) {}
-func (commentRouteMetrics) IncProxyRequestsTotal(string, string, string)                   {}
-func (commentRouteMetrics) ObserveProxyRequestDuration(string, string, time.Duration)      {}
+func (postRouteMetrics) IncGRPCClientRequestsTotal(string, string, string)              {}
+func (postRouteMetrics) ObserveGRPCClientRequestDuration(string, string, time.Duration) {}
+func (postRouteMetrics) IncProxyRequestsTotal(string, string, string)                   {}
+func (postRouteMetrics) ObserveProxyRequestDuration(string, string, time.Duration)      {}
 
 func setupCommentRoute(t *testing.T, rpc pb.PostServiceServer, users user_client.UserClient) (http.Handler, string) {
+	t.Helper()
+	return setupPostRoute(t, rpc, users, nil)
+}
+
+func setupPostRoute(t *testing.T, rpc pb.PostServiceServer, users user_client.UserClient, relations relation_client.RelationClient) (http.Handler, string) {
 	t.Helper()
 	listener := bufconn.Listen(1 << 20)
 	server := grpc.NewServer()
@@ -80,7 +86,7 @@ func setupCommentRoute(t *testing.T, rpc pb.PostServiceServer, users user_client
 	t.Cleanup(server.Stop)
 	go func() { _ = server.Serve(listener) }()
 
-	conn, err := grpc.NewClient("passthrough:///comments-route-test",
+	conn, err := grpc.NewClient("passthrough:///post-route-test",
 		grpc.WithTransportCredentials(insecure.NewCredentials()),
 		grpc.WithContextDialer(func(ctx context.Context, _ string) (net.Conn, error) { return listener.DialContext(ctx) }),
 	)
@@ -89,11 +95,11 @@ func setupCommentRoute(t *testing.T, rpc pb.PostServiceServer, users user_client
 	}
 	t.Cleanup(func() { _ = conn.Close() })
 
-	const secret = "comments-test-signing-key"
+	const secret = "post-route-test-signing-key"
 	log := logger.New("test")
-	metrics := commentRouteMetrics{}
+	metrics := postRouteMetrics{}
 	client := decorator.NewPostClientWithMetrics(post_client.NewPostClient(conn, log), metrics)
-	router := NewRouter(log, users, nil, client, nil, nil, metrics)
+	router := NewRouter(log, users, nil, client, relations, nil, metrics)
 	router.Setup(&config.Config{HTTPServer: config.HTTPServer{Timeout: 15}, JWT: config.JWT{Secret: secret}})
 	claims := &middlewares.Claims{
 		RegisteredClaims: jwt.RegisteredClaims{ExpiresAt: jwt.NewNumericDate(time.Now().Add(time.Minute))},
@@ -106,7 +112,7 @@ func setupCommentRoute(t *testing.T, rpc pb.PostServiceServer, users user_client
 	return router.GetRouter(), token
 }
 
-func requestComment(router http.Handler, method, path, token, body string) *httptest.ResponseRecorder {
+func requestPostRoute(router http.Handler, method, path, token, body string) *httptest.ResponseRecorder {
 	req := httptest.NewRequest(method, path, strings.NewReader(body))
 	if token != "" {
 		req.Header.Set("Authorization", "Bearer "+token)
@@ -119,14 +125,14 @@ func requestComment(router http.Handler, method, path, token, body string) *http
 	return res
 }
 
-func checkCommentStatus(t *testing.T, res *httptest.ResponseRecorder, want int) {
+func checkPostRouteStatus(t *testing.T, res *httptest.ResponseRecorder, want int) {
 	t.Helper()
 	if res.Code != want {
 		t.Fatalf("status = %d, want %d, response = %q", res.Code, want, res.Body.String())
 	}
 }
 
-func readCommentData[T any](t *testing.T, res *httptest.ResponseRecorder) T {
+func readPostRouteData[T any](t *testing.T, res *httptest.ResponseRecorder) T {
 	t.Helper()
 	var body struct {
 		Data T `json:"data"`
@@ -179,8 +185,8 @@ func TestCommentRoutesWriteThroughPostGRPC(t *testing.T) {
 	for _, request := range []struct{ method, path string }{
 		{http.MethodPost, commentTestPath}, {http.MethodPut, item}, {http.MethodDelete, item},
 	} {
-		checkCommentStatus(t, requestComment(router, request.method, request.path, "", "{}"), http.StatusUnauthorized)
-		checkCommentStatus(t, requestComment(router, request.method, request.path, "malformed", "{}"), http.StatusUnauthorized)
+		checkPostRouteStatus(t, requestPostRoute(router, request.method, request.path, "", "{}"), http.StatusUnauthorized)
+		checkPostRouteStatus(t, requestPostRoute(router, request.method, request.path, "malformed", "{}"), http.StatusUnauthorized)
 	}
 
 	for _, body := range []string{
@@ -188,28 +194,28 @@ func TestCommentRoutesWriteThroughPostGRPC(t *testing.T) {
 		`{"content":"Привет"}{}`, `{"content":4}`, `{"content":null}`, `null`, `{}`,
 		"{\"content\":\"" + string([]byte{0xff}) + "\"}",
 	} {
-		checkCommentStatus(t, requestComment(router, http.MethodPost, commentTestPath, token, body), http.StatusBadRequest)
+		checkPostRouteStatus(t, requestPostRoute(router, http.MethodPost, commentTestPath, token, body), http.StatusBadRequest)
 	}
 	overLimit := `{"content":"` + strings.Repeat("x", 32*1024) + `"}`
-	checkCommentStatus(t, requestComment(router, http.MethodPost, commentTestPath, token, overLimit), http.StatusRequestEntityTooLarge)
-	checkCommentStatus(t, requestComment(router, http.MethodPut, item, token, overLimit), http.StatusRequestEntityTooLarge)
-	checkCommentStatus(t, requestComment(router, http.MethodDelete, commentTestPath+"/0", token, ""), http.StatusBadRequest)
+	checkPostRouteStatus(t, requestPostRoute(router, http.MethodPost, commentTestPath, token, overLimit), http.StatusRequestEntityTooLarge)
+	checkPostRouteStatus(t, requestPostRoute(router, http.MethodPut, item, token, overLimit), http.StatusRequestEntityTooLarge)
+	checkPostRouteStatus(t, requestPostRoute(router, http.MethodDelete, commentTestPath+"/0", token, ""), http.StatusBadRequest)
 
-	created := requestComment(router, http.MethodPost, commentTestPath+"?author_id=99", token, `{"content":"Привет"}`)
-	checkCommentStatus(t, created, http.StatusCreated)
-	first := readCommentData[models.Comment](t, created)
+	created := requestPostRoute(router, http.MethodPost, commentTestPath+"?author_id=99", token, `{"content":"Привет"}`)
+	checkPostRouteStatus(t, created, http.StatusCreated)
+	first := readPostRouteData[models.Comment](t, created)
 	if first.ID != 17 || first.AuthorID != 7 || first.Content != "Привет" || !first.CreatedAt.Equal(commentTestTime) {
 		t.Fatalf("unexpected created comment: %+v", first)
 	}
-	updated := requestComment(router, http.MethodPut, item, token, `{"content":"Правка"}`)
-	checkCommentStatus(t, updated, http.StatusOK)
-	edited := readCommentData[models.Comment](t, updated)
+	updated := requestPostRoute(router, http.MethodPut, item, token, `{"content":"Правка"}`)
+	checkPostRouteStatus(t, updated, http.StatusOK)
+	edited := readPostRouteData[models.Comment](t, updated)
 	if edited.ID != first.ID || edited.AuthorID != first.AuthorID || edited.Content != "Правка" ||
 		!edited.CreatedAt.Equal(first.CreatedAt) || !edited.UpdatedAt.After(first.UpdatedAt) {
 		t.Fatalf("unexpected edited comment: %+v", edited)
 	}
-	deleted := requestComment(router, http.MethodDelete, item, token, "")
-	checkCommentStatus(t, deleted, http.StatusNoContent)
+	deleted := requestPostRoute(router, http.MethodDelete, item, token, "")
+	checkPostRouteStatus(t, deleted, http.StatusNoContent)
 	if deleted.Body.Len() != 0 {
 		t.Fatal("204 had a response body")
 	}
@@ -248,28 +254,28 @@ func TestCommentRoutePublicPagination(t *testing.T) {
 			return nil, status.Error(codes.NotFound, "post not found")
 		},
 	}, nil)
-	res := requestComment(router, http.MethodGet, commentTestPath, "", "")
-	checkCommentStatus(t, res, http.StatusOK)
-	page := readCommentData[comment_handler.Page](t, res)
+	res := requestPostRoute(router, http.MethodGet, commentTestPath, "", "")
+	checkPostRouteStatus(t, res, http.StatusOK)
+	page := readPostRouteData[comment_handler.Page](t, res)
 	if len(page.Comments) != 1 || page.Comments[0].ID != 17 || page.NextCursor == nil {
 		t.Fatalf("unexpected first comment page: %+v", page)
 	}
 	query := url.Values{"limit": {"1"}, "cursor": {*page.NextCursor}}.Encode()
-	res = requestComment(router, http.MethodGet, commentTestPath+"?"+query, "", "")
-	checkCommentStatus(t, res, http.StatusOK)
-	last := readCommentData[comment_handler.Page](t, res)
+	res = requestPostRoute(router, http.MethodGet, commentTestPath+"?"+query, "", "")
+	checkPostRouteStatus(t, res, http.StatusOK)
+	last := readPostRouteData[comment_handler.Page](t, res)
 	if len(last.Comments) != 1 || last.Comments[0].ID != 16 || last.NextCursor != nil {
 		t.Fatalf("unexpected last comment page: %+v", last)
 	}
-	checkCommentStatus(t, requestComment(router, http.MethodGet, "/api/v1/posts/44/comments?"+query, "", ""), http.StatusBadRequest)
-	checkCommentStatus(t, requestComment(router, http.MethodGet, "/api/v1/posts/0/comments", "", ""), http.StatusBadRequest)
-	checkCommentStatus(t, requestComment(router, http.MethodGet, "/api/v1/posts/42", "", ""), http.StatusNotFound)
+	checkPostRouteStatus(t, requestPostRoute(router, http.MethodGet, "/api/v1/posts/44/comments?"+query, "", ""), http.StatusBadRequest)
+	checkPostRouteStatus(t, requestPostRoute(router, http.MethodGet, "/api/v1/posts/0/comments", "", ""), http.StatusBadRequest)
+	checkPostRouteStatus(t, requestPostRoute(router, http.MethodGet, "/api/v1/posts/42", "", ""), http.StatusNotFound)
 	for _, invalid := range []string{"limit=0", "limit=101", "limit=2&limit=3", "cursor=", "cursor=bad", "cursor=%zz"} {
-		checkCommentStatus(t, requestComment(router, http.MethodGet, commentTestPath+"?"+invalid, "", ""), http.StatusBadRequest)
+		checkPostRouteStatus(t, requestPostRoute(router, http.MethodGet, commentTestPath+"?"+invalid, "", ""), http.StatusBadRequest)
 	}
 
-	empty := requestComment(router, http.MethodGet, "/api/v1/posts/44/comments", "", "")
-	checkCommentStatus(t, empty, http.StatusOK)
+	empty := requestPostRoute(router, http.MethodGet, "/api/v1/posts/44/comments", "", "")
+	checkPostRouteStatus(t, empty, http.StatusOK)
 	if empty.Body.String() != "{\"status\":200,\"data\":{\"comments\":[],\"next_cursor\":null}}\n" {
 		t.Fatalf("unexpected empty comment page: %s", empty.Body.String())
 	}
@@ -300,13 +306,13 @@ func TestCommentRoutesMapPostServiceErrors(t *testing.T) {
 		codes.Internal:         http.StatusInternalServerError,
 	} {
 		path := "/api/v1/posts/" + strconv.FormatUint(uint64(code), 10) + "/comments"
-		res := requestComment(router, http.MethodGet, path, "", "")
-		checkCommentStatus(t, res, want)
+		res := requestPostRoute(router, http.MethodGet, path, "", "")
+		checkPostRouteStatus(t, res, want)
 		if strings.Contains(res.Body.String(), privateError) || strings.Contains(res.Body.String(), `"data"`) {
 			t.Errorf("error response included upstream details: %s", res.Body.String())
 		}
 	}
-	checkCommentStatus(t, requestComment(router, http.MethodGet, "/api/v1/posts/500/comments", "", ""), http.StatusInternalServerError)
-	checkCommentStatus(t, requestComment(router, http.MethodPut, commentTestPath+"/17", token, `{"content":"Чужой текст"}`), http.StatusForbidden)
-	checkCommentStatus(t, requestComment(router, http.MethodPut, "/api/v1/posts/44/comments/17", token, `{"content":"Другой пост"}`), http.StatusNotFound)
+	checkPostRouteStatus(t, requestPostRoute(router, http.MethodGet, "/api/v1/posts/500/comments", "", ""), http.StatusInternalServerError)
+	checkPostRouteStatus(t, requestPostRoute(router, http.MethodPut, commentTestPath+"/17", token, `{"content":"Чужой текст"}`), http.StatusForbidden)
+	checkPostRouteStatus(t, requestPostRoute(router, http.MethodPut, "/api/v1/posts/44/comments/17", token, `{"content":"Другой пост"}`), http.StatusNotFound)
 }

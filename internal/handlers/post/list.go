@@ -20,14 +20,15 @@ type ListPostsResponse struct {
 }
 
 type ListPostItem struct {
-	ID        int64               `json:"id"`
-	Title     string              `json:"title"`
-	Content   *string             `json:"content,omitempty"`
-	CreatedAt string              `json:"created_at"`
-	UpdatedAt string              `json:"updated_at"`
-	Author    *ListPostAuthor     `json:"author,omitempty"`
-	Media     []PostMediaResponse `json:"media,omitempty"`
-	Tags      []TagResponse       `json:"tags,omitempty"`
+	ID         int64               `json:"id"`
+	Title      string              `json:"title"`
+	Content    *string             `json:"content,omitempty"`
+	CreatedAt  string              `json:"created_at"`
+	UpdatedAt  string              `json:"updated_at"`
+	Author     *ListPostAuthor     `json:"author,omitempty"`
+	Media      []PostMediaResponse `json:"media,omitempty"`
+	Tags       []TagResponse       `json:"tags,omitempty"`
+	LikesCount *int64              `json:"likes_count,omitempty"`
 }
 
 type ListPostAuthor struct {
@@ -167,11 +168,12 @@ func (h *PostHandler) List(w http.ResponseWriter, r *http.Request) {
 
 func NewListPostItem(p *models.PostDetailed, author *models.User) ListPostItem {
 	item := ListPostItem{
-		ID:        p.Post.ID,
-		Title:     p.Post.Title,
-		Content:   p.Post.Content,
-		CreatedAt: p.Post.CreatedAt.Format("2006-01-02T15:04:05Z07:00"),
-		UpdatedAt: p.Post.UpdatedAt.Format("2006-01-02T15:04:05Z07:00"),
+		ID:         p.Post.ID,
+		LikesCount: p.Post.LikesCount,
+		Title:      p.Post.Title,
+		Content:    p.Post.Content,
+		CreatedAt:  p.Post.CreatedAt.Format("2006-01-02T15:04:05Z07:00"),
+		UpdatedAt:  p.Post.UpdatedAt.Format("2006-01-02T15:04:05Z07:00"),
 	}
 
 	item.Author = &ListPostAuthor{

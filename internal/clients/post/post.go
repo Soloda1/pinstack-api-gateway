@@ -11,6 +11,7 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
@@ -85,8 +86,8 @@ func (c *postClient) ListPosts(ctx context.Context, filters *models.PostFilters)
 	return posts, resp.Total, nil
 }
 
-func (c *postClient) ListPostsByAuthors(ctx context.Context, authorIDs []int64, before *models.PostCursor, limit int32) ([]*models.PostDetailed, *models.PostCursor, error) {
-	req := &pb.ListPostsByAuthorsRequest{AuthorIds: authorIDs, Limit: limit}
+func (c *postClient) ListPostsByAuthors(ctx context.Context, viewerID int64, authorIDs []int64, before *models.PostCursor, limit int32) ([]*models.PostDetailed, *models.PostCursor, error) {
+	req := &pb.ListPostsByAuthorsRequest{AuthorIds: authorIDs, Limit: limit, ViewerId: proto.Int64(viewerID)}
 	if before != nil {
 		req.Before = &pb.PostCursor{CreatedAt: timestamppb.New(before.CreatedAt), PostId: before.PostID}
 	}
@@ -101,6 +102,7 @@ func (c *postClient) ListPostsByAuthors(ctx context.Context, authorIDs []int64, 
 		if post == nil {
 			return nil, nil, status.Error(codes.Internal, "post service returned an empty feed item")
 		}
+		post.LikedByMe = item.LikedByMe
 		if author := item.GetAuthor(); author != nil {
 			post.Author = &models.User{
 				ID: post.Post.AuthorID, Username: author.GetUsername(), FullName: author.FullName, AvatarURL: author.AvatarUrl,

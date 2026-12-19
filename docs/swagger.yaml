@@ -102,6 +102,33 @@ definitions:
         type: string
         x-nullable: true
     type: object
+  feed_handler.PostItem:
+    properties:
+      author:
+        $ref: '#/definitions/post_handler.ListPostAuthor'
+      content:
+        type: string
+      created_at:
+        type: string
+      id:
+        type: integer
+      liked_by_me:
+        type: boolean
+      likes_count:
+        type: integer
+      media:
+        items:
+          $ref: '#/definitions/post_handler.PostMediaResponse'
+        type: array
+      tags:
+        items:
+          $ref: '#/definitions/post_handler.TagResponse'
+        type: array
+      title:
+        type: string
+      updated_at:
+        type: string
+    type: object
   feed_handler.Response:
     properties:
       next_cursor:
@@ -109,7 +136,7 @@ definitions:
         x-nullable: true
       posts:
         items:
-          $ref: '#/definitions/post_handler.ListPostItem'
+          $ref: '#/definitions/feed_handler.PostItem'
         type: array
     type: object
   models.Comment:
@@ -139,6 +166,13 @@ definitions:
       type:
         type: string
       user_id:
+        type: integer
+    type: object
+  models.PostLikeSummary:
+    properties:
+      liked_by_me:
+        type: boolean
+      likes_count:
         type: integer
     type: object
   models.RelationUser:
@@ -267,6 +301,8 @@ definitions:
         type: string
       id:
         type: integer
+      likes_count:
+        type: integer
       media:
         items:
           $ref: '#/definitions/post_handler.GetPostMedia'
@@ -318,6 +354,8 @@ definitions:
       created_at:
         type: string
       id:
+        type: integer
+      likes_count:
         type: integer
       media:
         items:
@@ -865,7 +903,8 @@ paths:
       - auth
   /feed:
     get:
-      description: Posts are ordered by creation time and ID, newest first. Omit cursor
+      description: Posts are ordered by creation time and ID, newest first. Each post
+        includes its like count and the current reader's like status. Omit cursor
         for the first page. An empty feed returns an empty posts array and a null
         next_cursor.
       parameters:
@@ -1633,6 +1672,136 @@ paths:
       summary: Edit your comment
       tags:
       - comments
+  /posts/{post_id}/likes/me:
+    delete:
+      description: An existing post without a like from the current user also returns
+        204.
+      parameters:
+      - description: Post ID
+        in: path
+        name: post_id
+        required: true
+        type: integer
+      responses:
+        "204":
+          description: Like removed
+        "400":
+          description: Invalid post ID
+          schema:
+            $ref: '#/definitions/utils.ErrorResponse'
+        "401":
+          description: Invalid or missing access token
+          schema:
+            $ref: '#/definitions/utils.ErrorResponse'
+        "404":
+          description: Post not found
+          schema:
+            $ref: '#/definitions/utils.ErrorResponse'
+        "500":
+          description: Internal service error
+          schema:
+            $ref: '#/definitions/utils.ErrorResponse'
+        "503":
+          description: A required service is unavailable
+          schema:
+            $ref: '#/definitions/utils.ErrorResponse'
+        "504":
+          description: Post Service timed out
+          schema:
+            $ref: '#/definitions/utils.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Remove your like from a post
+      tags:
+      - likes
+    get:
+      parameters:
+      - description: Post ID
+        in: path
+        name: post_id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Like count and personal status
+          schema:
+            allOf:
+            - $ref: '#/definitions/utils.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/models.PostLikeSummary'
+              type: object
+        "400":
+          description: Invalid post ID
+          schema:
+            $ref: '#/definitions/utils.ErrorResponse'
+        "401":
+          description: Invalid or missing access token
+          schema:
+            $ref: '#/definitions/utils.ErrorResponse'
+        "404":
+          description: Post not found
+          schema:
+            $ref: '#/definitions/utils.ErrorResponse'
+        "500":
+          description: Internal service error
+          schema:
+            $ref: '#/definitions/utils.ErrorResponse'
+        "503":
+          description: A required service is unavailable
+          schema:
+            $ref: '#/definitions/utils.ErrorResponse'
+        "504":
+          description: Post Service timed out
+          schema:
+            $ref: '#/definitions/utils.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Get the like count and your like status
+      tags:
+      - likes
+    put:
+      description: Repeating the request leaves one like from the current user.
+      parameters:
+      - description: Post ID
+        in: path
+        name: post_id
+        required: true
+        type: integer
+      responses:
+        "204":
+          description: Like set
+        "400":
+          description: Invalid post ID
+          schema:
+            $ref: '#/definitions/utils.ErrorResponse'
+        "401":
+          description: Invalid or missing access token
+          schema:
+            $ref: '#/definitions/utils.ErrorResponse'
+        "404":
+          description: Post not found
+          schema:
+            $ref: '#/definitions/utils.ErrorResponse'
+        "500":
+          description: Internal service error
+          schema:
+            $ref: '#/definitions/utils.ErrorResponse'
+        "503":
+          description: A required service is unavailable
+          schema:
+            $ref: '#/definitions/utils.ErrorResponse'
+        "504":
+          description: Post Service timed out
+          schema:
+            $ref: '#/definitions/utils.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Like a post
+      tags:
+      - likes
   /posts/list:
     get:
       consumes:

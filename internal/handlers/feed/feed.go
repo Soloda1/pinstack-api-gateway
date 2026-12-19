@@ -35,14 +35,19 @@ func NewHandler(feed FeedLister, log *logger.Logger) *Handler {
 	return &Handler{feed: feed, log: log}
 }
 
+type PostItem struct {
+	post_handler.ListPostItem
+	LikedByMe *bool `json:"liked_by_me,omitempty"`
+}
+
 type Response struct {
-	Posts      []post_handler.ListPostItem `json:"posts"`
-	NextCursor *string                     `json:"next_cursor" extensions:"x-nullable"`
+	Posts      []PostItem `json:"posts"`
+	NextCursor *string    `json:"next_cursor" extensions:"x-nullable"`
 }
 
 // List godoc
 // @Summary List posts from followed accounts
-// @Description Posts are ordered by creation time and ID, newest first. Omit cursor for the first page. An empty feed returns an empty posts array and a null next_cursor.
+// @Description Posts are ordered by creation time and ID, newest first. Each post includes its like count and the current reader's like status. Omit cursor for the first page. An empty feed returns an empty posts array and a null next_cursor.
 // @Tags feed
 // @Produce json
 // @Security BearerAuth
@@ -82,13 +87,13 @@ func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	resp := Response{Posts: make([]post_handler.ListPostItem, 0, len(posts))}
+	resp := Response{Posts: make([]PostItem, 0, len(posts))}
 	for _, post := range posts {
 		author := post.Author
 		if author == nil {
 			author = utils.GenerateUnknownAuthor()
 		}
-		resp.Posts = append(resp.Posts, post_handler.NewListPostItem(post, author))
+		resp.Posts = append(resp.Posts, PostItem{ListPostItem: post_handler.NewListPostItem(post, author), LikedByMe: post.LikedByMe})
 	}
 	if next != nil {
 		value := encodeCursor(next)

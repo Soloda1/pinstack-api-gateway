@@ -21,7 +21,7 @@ func (s relationStub) ListFolloweeIDs(ctx context.Context, viewerID, afterID int
 
 type postStub func(context.Context, []int64, *models.PostCursor, int32) ([]*models.PostDetailed, *models.PostCursor, error)
 
-func (s postStub) ListPostsByAuthors(ctx context.Context, authorIDs []int64, before *models.PostCursor, limit int32) ([]*models.PostDetailed, *models.PostCursor, error) {
+func (s postStub) ListPostsByAuthors(ctx context.Context, _ int64, authorIDs []int64, before *models.PostCursor, limit int32) ([]*models.PostDetailed, *models.PostCursor, error) {
 	return s(ctx, authorIDs, before, limit)
 }
 

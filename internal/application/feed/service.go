@@ -22,7 +22,7 @@ type FolloweeIDsLister interface {
 }
 
 type PostsByAuthorsLister interface {
-	ListPostsByAuthors(ctx context.Context, authorIDs []int64, before *models.PostCursor, limit int32) ([]*models.PostDetailed, *models.PostCursor, error)
+	ListPostsByAuthors(ctx context.Context, viewerID int64, authorIDs []int64, before *models.PostCursor, limit int32) ([]*models.PostDetailed, *models.PostCursor, error)
 }
 
 type Service struct {
@@ -46,7 +46,7 @@ func (s *Service) List(ctx context.Context, viewerID int64, before *models.PostC
 		return []*models.PostDetailed{}, nil, nil
 	}
 
-	posts, next, err := s.posts.ListPostsByAuthors(ctx, authorIDs, before, limit)
+	posts, next, err := s.posts.ListPostsByAuthors(ctx, viewerID, authorIDs, before, limit)
 	if err != nil {
 		return nil, nil, fmt.Errorf("list feed posts: %w", err)
 	}
