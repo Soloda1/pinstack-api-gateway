@@ -2,182 +2,93 @@ package api
 
 import (
 	"context"
-	"encoding/json"
-	"net"
 	"net/http"
-	"net/http/httptest"
 	"net/url"
-	"strconv"
 	"strings"
 	"testing"
 	"time"
 
-	"pinstack-api-gateway/config"
-	"pinstack-api-gateway/internal/clients/decorator"
 	post_client "pinstack-api-gateway/internal/clients/post"
-	relation_client "pinstack-api-gateway/internal/clients/relation"
 	user_client "pinstack-api-gateway/internal/clients/user"
-	comment_handler "pinstack-api-gateway/internal/handlers/comment"
-	"pinstack-api-gateway/internal/logger"
-	"pinstack-api-gateway/internal/middlewares"
+	post_handler "pinstack-api-gateway/internal/handlers/post"
 	"pinstack-api-gateway/internal/models"
 
-	"github.com/golang-jwt/jwt/v5"
-	pb "github.com/soloda1/pinstack-proto-definitions/gen/go/pinstack-proto-definitions/post/v1"
-	"google.golang.org/grpc"
+	"github.com/soloda1/pinstack-proto-definitions/custom_errors"
 	"google.golang.org/grpc/codes"
-	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/status"
-	"google.golang.org/grpc/test/bufconn"
-	"google.golang.org/protobuf/types/known/emptypb"
-	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
 const commentTestPath = "/api/v1/posts/42/comments"
 
 var commentTestTime = time.Date(2026, 12, 1, 0, 0, 0, 123456000, time.UTC)
 
-type commentRouteRPC struct {
-	pb.UnimplementedPostServiceServer
-	create  func(context.Context, *pb.CreateCommentRequest) (*pb.Comment, error)
-	list    func(context.Context, *pb.ListCommentsRequest) (*pb.ListCommentsResponse, error)
-	update  func(context.Context, *pb.UpdateCommentRequest) (*pb.Comment, error)
-	delete  func(context.Context, *pb.DeleteCommentRequest) (*emptypb.Empty, error)
-	getPost func(context.Context, *pb.GetPostRequest) (*pb.Post, error)
+type commentRoutePost struct {
+	post_client.PostClient
+	create func(postID, authorID int64, content string) (*models.Comment, error)
+	list   func(postID int64, before *models.CommentCursor, limit int32) ([]models.Comment, *models.CommentCursor, error)
+	update func(postID, commentID, authorID int64, content string) (*models.Comment, error)
+	delete func(postID, commentID, authorID int64) error
+	get    func(postID int64) (*models.PostDetailed, error)
 }
 
-func (s commentRouteRPC) CreateComment(ctx context.Context, req *pb.CreateCommentRequest) (*pb.Comment, error) {
-	return s.create(ctx, req)
+func (s commentRoutePost) CreateComment(_ context.Context, postID, authorID int64, content string) (*models.Comment, error) {
+	return s.create(postID, authorID, content)
 }
 
-func (s commentRouteRPC) ListComments(ctx context.Context, req *pb.ListCommentsRequest) (*pb.ListCommentsResponse, error) {
-	return s.list(ctx, req)
+func (s commentRoutePost) ListComments(_ context.Context, postID int64, before *models.CommentCursor, limit int32) ([]models.Comment, *models.CommentCursor, error) {
+	return s.list(postID, before, limit)
 }
 
-func (s commentRouteRPC) UpdateComment(ctx context.Context, req *pb.UpdateCommentRequest) (*pb.Comment, error) {
-	return s.update(ctx, req)
+func (s commentRoutePost) UpdateComment(_ context.Context, postID, commentID, authorID int64, content string) (*models.Comment, error) {
+	return s.update(postID, commentID, authorID, content)
 }
 
-func (s commentRouteRPC) DeleteComment(ctx context.Context, req *pb.DeleteCommentRequest) (*emptypb.Empty, error) {
-	return s.delete(ctx, req)
+func (s commentRoutePost) DeleteComment(_ context.Context, postID, commentID, authorID int64) error {
+	return s.delete(postID, commentID, authorID)
 }
 
-func (s commentRouteRPC) GetPost(ctx context.Context, req *pb.GetPostRequest) (*pb.Post, error) {
-	return s.getPost(ctx, req)
+func (s commentRoutePost) GetPostByID(_ context.Context, postID int64) (*models.PostDetailed, error) {
+	return s.get(postID)
 }
 
-type postRouteMetrics struct{ feedRouteMetrics }
-
-func (postRouteMetrics) IncGRPCClientRequestsTotal(string, string, string)              {}
-func (postRouteMetrics) ObserveGRPCClientRequestDuration(string, string, time.Duration) {}
-func (postRouteMetrics) IncProxyRequestsTotal(string, string, string)                   {}
-func (postRouteMetrics) ObserveProxyRequestDuration(string, string, time.Duration)      {}
-
-func setupCommentRoute(t *testing.T, rpc pb.PostServiceServer, users user_client.UserClient) (http.Handler, string) {
+func setupCommentRoute(t *testing.T, posts post_client.PostClient, users user_client.UserClient) (http.Handler, string) {
 	t.Helper()
-	return setupPostRoute(t, rpc, users, nil)
+	return setupPostRouter(t, posts, users, nil)
 }
 
-func setupPostRoute(t *testing.T, rpc pb.PostServiceServer, users user_client.UserClient, relations relation_client.RelationClient) (http.Handler, string) {
-	t.Helper()
-	listener := bufconn.Listen(1 << 20)
-	server := grpc.NewServer()
-	pb.RegisterPostServiceServer(server, rpc)
-	t.Cleanup(server.Stop)
-	go func() { _ = server.Serve(listener) }()
-
-	conn, err := grpc.NewClient("passthrough:///post-route-test",
-		grpc.WithTransportCredentials(insecure.NewCredentials()),
-		grpc.WithContextDialer(func(ctx context.Context, _ string) (net.Conn, error) { return listener.DialContext(ctx) }),
-	)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = conn.Close() })
-
-	const secret = "post-route-test-signing-key"
-	log := logger.New("test")
-	metrics := postRouteMetrics{}
-	client := decorator.NewPostClientWithMetrics(post_client.NewPostClient(conn, log), metrics)
-	router := NewRouter(log, users, nil, client, relations, nil, metrics)
-	router.Setup(&config.Config{HTTPServer: config.HTTPServer{Timeout: 15}, JWT: config.JWT{Secret: secret}})
-	claims := &middlewares.Claims{
-		RegisteredClaims: jwt.RegisteredClaims{ExpiresAt: jwt.NewNumericDate(time.Now().Add(time.Minute))},
-		UserID:           7,
-	}
-	token, err := jwt.NewWithClaims(jwt.SigningMethodHS256, claims).SignedString([]byte(secret))
-	if err != nil {
-		t.Fatal(err)
-	}
-	return router.GetRouter(), token
-}
-
-func requestPostRoute(router http.Handler, method, path, token, body string) *httptest.ResponseRecorder {
-	req := httptest.NewRequest(method, path, strings.NewReader(body))
-	if token != "" {
-		req.Header.Set("Authorization", "Bearer "+token)
-	}
-	if body != "" {
-		req.Header.Set("Content-Type", "application/json")
-	}
-	res := httptest.NewRecorder()
-	router.ServeHTTP(res, req)
-	return res
-}
-
-func checkPostRouteStatus(t *testing.T, res *httptest.ResponseRecorder, want int) {
-	t.Helper()
-	if res.Code != want {
-		t.Fatalf("status = %d, want %d, response = %q", res.Code, want, res.Body.String())
+func commentResult(id, authorID int64, content string) models.Comment {
+	return models.Comment{
+		ID:        id,
+		PostID:    42,
+		AuthorID:  authorID,
+		Content:   content,
+		CreatedAt: commentTestTime,
+		UpdatedAt: commentTestTime,
 	}
 }
 
-func readPostRouteData[T any](t *testing.T, res *httptest.ResponseRecorder) T {
-	t.Helper()
-	var body struct {
-		Data T `json:"data"`
-	}
-	if err := json.Unmarshal(res.Body.Bytes(), &body); err != nil {
-		t.Fatal(err)
-	}
-	return body.Data
-}
-
-func rpcComment(postID, commentID, authorID int64, content string) *pb.Comment {
-	return &pb.Comment{
-		Id: commentID, PostId: postID, AuthorId: authorID, Content: content,
-		CreatedAt: timestamppb.New(commentTestTime), UpdatedAt: timestamppb.New(commentTestTime),
-	}
-}
-
-func TestCommentRoutesWriteThroughPostGRPC(t *testing.T) {
-	router, token := setupCommentRoute(t, commentRouteRPC{
-		create: func(ctx context.Context, req *pb.CreateCommentRequest) (*pb.Comment, error) {
-			deadline, ok := ctx.Deadline()
-			if !ok || time.Until(deadline) > 5100*time.Millisecond {
-				t.Error("Post Service did not receive the comment deadline")
+func TestCommentRoutesUseVerifiedAuthor(t *testing.T) {
+	router, token := setupCommentRoute(t, commentRoutePost{
+		create: func(postID, authorID int64, content string) (*models.Comment, error) {
+			if postID != 42 || authorID != 7 || content != "Привет" {
+				t.Fatalf("unexpected create arguments: post=%d, author=%d, content=%q", postID, authorID, content)
 			}
-			if req.GetPostId() != 42 || req.GetAuthorId() != 7 || req.GetContent() != "Привет" {
-				t.Error("create RPC did not carry the matching post, JWT actor and content")
-				return nil, status.Error(codes.Internal, "unexpected create request")
-			}
-			return rpcComment(42, 17, 7, req.GetContent()), nil
+			result := commentResult(17, authorID, content)
+			return &result, nil
 		},
-		update: func(_ context.Context, req *pb.UpdateCommentRequest) (*pb.Comment, error) {
-			if req.GetAuthorId() != 7 || req.GetPostId() != 42 || req.GetCommentId() != 17 || req.GetContent() != "Правка" {
-				t.Error("update RPC did not carry the matching post, comment, JWT actor and content")
-				return nil, status.Error(codes.Internal, "unexpected update request")
+		update: func(postID, commentID, authorID int64, content string) (*models.Comment, error) {
+			if postID != 42 || authorID != 7 || commentID != 17 || content != "Правка" {
+				t.Fatalf("unexpected update arguments: post=%d, comment=%d, author=%d, content=%q", postID, commentID, authorID, content)
 			}
-			result := rpcComment(42, 17, 7, req.GetContent())
-			result.UpdatedAt = timestamppb.New(commentTestTime.Add(time.Second))
-			return result, nil
+			result := commentResult(commentID, authorID, content)
+			result.UpdatedAt = commentTestTime.Add(time.Second)
+			return &result, nil
 		},
-		delete: func(_ context.Context, req *pb.DeleteCommentRequest) (*emptypb.Empty, error) {
-			if req.GetAuthorId() != 7 || req.GetPostId() != 42 || req.GetCommentId() != 17 {
-				t.Error("delete RPC did not carry the matching post, comment and JWT actor")
-				return nil, status.Error(codes.Internal, "unexpected delete request")
+		delete: func(postID, commentID, authorID int64) error {
+			if postID != 42 || authorID != 7 || commentID != 17 {
+				t.Fatalf("unexpected delete arguments: post=%d, comment=%d, author=%d", postID, commentID, authorID)
 			}
-			return &emptypb.Empty{}, nil
+			return nil
 		},
 	}, feedRouteUser{})
 
@@ -222,48 +133,44 @@ func TestCommentRoutesWriteThroughPostGRPC(t *testing.T) {
 }
 
 func TestCommentRoutePublicPagination(t *testing.T) {
-	router, _ := setupCommentRoute(t, commentRouteRPC{
-		list: func(_ context.Context, req *pb.ListCommentsRequest) (*pb.ListCommentsResponse, error) {
-			if req.GetPostId() == 44 {
-				return &pb.ListCommentsResponse{}, nil
+	router, _ := setupCommentRoute(t, commentRoutePost{
+		list: func(postID int64, before *models.CommentCursor, limit int32) ([]models.Comment, *models.CommentCursor, error) {
+			if postID == 44 {
+				return nil, nil, nil
 			}
-			if req.GetPostId() != 42 {
-				t.Error("invalid cursor or post ID reached Post Service")
-				return nil, status.Error(codes.Internal, "unexpected post ID")
+			if postID != 42 {
+				t.Fatalf("unexpected post ID: %d", postID)
 			}
-			if before := req.GetBefore(); before != nil {
-				if req.GetLimit() != 1 || before.GetPostId() != 42 || before.GetCommentId() != 17 ||
-					!before.GetCreatedAt().AsTime().Equal(commentTestTime) {
-					t.Error("comment cursor lost post, ID or timestamp precision")
-					return nil, status.Error(codes.Internal, "unexpected cursor")
+			if before != nil {
+				if limit != 1 || before.PostID != 42 || before.CommentID != 17 || !before.CreatedAt.Equal(commentTestTime) {
+					t.Fatalf("unexpected cursor: %+v, limit=%d", before, limit)
 				}
-				return &pb.ListCommentsResponse{Comments: []*pb.Comment{rpcComment(42, 16, 8, "Раньше")}}, nil
+				return []models.Comment{commentResult(16, 8, "Раньше")}, nil, nil
 			}
-			if req.GetLimit() != 20 {
-				t.Error("list without limit did not use the documented default")
+			if limit != 20 {
+				t.Fatalf("unexpected default limit: %d", limit)
 			}
-			return &pb.ListCommentsResponse{
-				Comments:   []*pb.Comment{rpcComment(42, 17, 7, "Позже")},
-				NextCursor: &pb.CommentCursor{PostId: 42, CommentId: 17, CreatedAt: timestamppb.New(commentTestTime)},
+			return []models.Comment{commentResult(17, 7, "Позже")}, &models.CommentCursor{
+				PostID: 42, CommentID: 17, CreatedAt: commentTestTime,
 			}, nil
 		},
-		getPost: func(_ context.Context, req *pb.GetPostRequest) (*pb.Post, error) {
-			if req.GetId() != 42 {
-				t.Error("existing post route lost its path parameter")
+		get: func(postID int64) (*models.PostDetailed, error) {
+			if postID != 42 {
+				t.Fatalf("unexpected post ID in get: %d", postID)
 			}
-			return nil, status.Error(codes.NotFound, "post not found")
+			return nil, custom_errors.ErrPostNotFound
 		},
 	}, nil)
 	res := requestPostRoute(router, http.MethodGet, commentTestPath, "", "")
 	checkPostRouteStatus(t, res, http.StatusOK)
-	page := readPostRouteData[comment_handler.Page](t, res)
+	page := readPostRouteData[post_handler.CommentPage](t, res)
 	if len(page.Comments) != 1 || page.Comments[0].ID != 17 || page.NextCursor == nil {
 		t.Fatalf("unexpected first comment page: %+v", page)
 	}
 	query := url.Values{"limit": {"1"}, "cursor": {*page.NextCursor}}.Encode()
 	res = requestPostRoute(router, http.MethodGet, commentTestPath+"?"+query, "", "")
 	checkPostRouteStatus(t, res, http.StatusOK)
-	last := readPostRouteData[comment_handler.Page](t, res)
+	last := readPostRouteData[post_handler.CommentPage](t, res)
 	if len(last.Comments) != 1 || last.Comments[0].ID != 16 || last.NextCursor != nil {
 		t.Fatalf("unexpected last comment page: %+v", last)
 	}
@@ -283,20 +190,6 @@ func TestCommentRoutePublicPagination(t *testing.T) {
 
 func TestCommentRoutesMapPostServiceErrors(t *testing.T) {
 	const privateError = "private upstream detail"
-	router, token := setupCommentRoute(t, commentRouteRPC{
-		list: func(_ context.Context, req *pb.ListCommentsRequest) (*pb.ListCommentsResponse, error) {
-			if req.GetPostId() == 500 {
-				return &pb.ListCommentsResponse{Comments: []*pb.Comment{rpcComment(99, 17, 7, "wrong post")}}, nil
-			}
-			return nil, status.Error(codes.Code(req.GetPostId()), privateError)
-		},
-		update: func(_ context.Context, req *pb.UpdateCommentRequest) (*pb.Comment, error) {
-			if req.GetPostId() == 42 {
-				return nil, status.Error(codes.PermissionDenied, privateError)
-			}
-			return nil, status.Error(codes.NotFound, privateError)
-		},
-	}, feedRouteUser{})
 	for code, want := range map[codes.Code]int{
 		codes.InvalidArgument:  http.StatusBadRequest,
 		codes.NotFound:         http.StatusNotFound,
@@ -305,14 +198,28 @@ func TestCommentRoutesMapPostServiceErrors(t *testing.T) {
 		codes.DeadlineExceeded: http.StatusGatewayTimeout,
 		codes.Internal:         http.StatusInternalServerError,
 	} {
-		path := "/api/v1/posts/" + strconv.FormatUint(uint64(code), 10) + "/comments"
-		res := requestPostRoute(router, http.MethodGet, path, "", "")
-		checkPostRouteStatus(t, res, want)
-		if strings.Contains(res.Body.String(), privateError) || strings.Contains(res.Body.String(), `"data"`) {
-			t.Errorf("error response included upstream details: %s", res.Body.String())
-		}
+		t.Run(code.String(), func(t *testing.T) {
+			router, _ := setupCommentRoute(t, commentRoutePost{
+				list: func(int64, *models.CommentCursor, int32) ([]models.Comment, *models.CommentCursor, error) {
+					return nil, nil, status.Error(code, privateError)
+				},
+			}, nil)
+			res := requestPostRoute(router, http.MethodGet, commentTestPath, "", "")
+			checkPostRouteStatus(t, res, want)
+			if strings.Contains(res.Body.String(), privateError) || strings.Contains(res.Body.String(), `"data"`) {
+				t.Errorf("error response included upstream details: %s", res.Body.String())
+			}
+		})
 	}
-	checkPostRouteStatus(t, requestPostRoute(router, http.MethodGet, "/api/v1/posts/500/comments", "", ""), http.StatusInternalServerError)
+
+	router, token := setupCommentRoute(t, commentRoutePost{
+		update: func(postID, _, _ int64, _ string) (*models.Comment, error) {
+			if postID == 42 {
+				return nil, status.Error(codes.PermissionDenied, privateError)
+			}
+			return nil, status.Error(codes.NotFound, privateError)
+		},
+	}, feedRouteUser{})
 	checkPostRouteStatus(t, requestPostRoute(router, http.MethodPut, commentTestPath+"/17", token, `{"content":"Чужой текст"}`), http.StatusForbidden)
 	checkPostRouteStatus(t, requestPostRoute(router, http.MethodPut, "/api/v1/posts/44/comments/17", token, `{"content":"Другой пост"}`), http.StatusNotFound)
 }

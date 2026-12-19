@@ -1,4 +1,4 @@
-package comment_handler
+package post_handler
 
 import (
 	"encoding/base64"
@@ -12,21 +12,21 @@ import (
 	"github.com/soloda1/pinstack-proto-definitions/custom_errors"
 )
 
-const defaultLimit = 20
-const maxLimit = 100
+const defaultCommentLimit = 20
+const maxCommentLimit = 100
 
 func commentQuery(raw string, postID int64) (int32, *models.CommentCursor, error) {
 	params, err := url.ParseQuery(raw)
 	if err != nil {
 		return 0, nil, err
 	}
-	limit := int32(defaultLimit)
+	limit := int32(defaultCommentLimit)
 	if values, ok := params["limit"]; ok {
 		if len(values) != 1 {
 			return 0, nil, custom_errors.ErrInvalidInput
 		}
 		size, err := strconv.ParseInt(values[0], 10, 32)
-		if err != nil || size < 1 || size > maxLimit {
+		if err != nil || size < 1 || size > maxCommentLimit {
 			return 0, nil, custom_errors.ErrInvalidInput
 		}
 		limit = int32(size)
@@ -35,19 +35,19 @@ func commentQuery(raw string, postID int64) (int32, *models.CommentCursor, error
 		if len(values) != 1 {
 			return 0, nil, custom_errors.ErrInvalidInput
 		}
-		before, err := decodeCursor(values[0], postID)
+		before, err := decodeCommentCursor(values[0], postID)
 		return limit, before, err
 	}
 	return limit, nil, nil
 }
 
-func encodeCursor(cursor *models.CommentCursor) string {
+func encodeCommentCursor(cursor *models.CommentCursor) string {
 	value := cursor.CreatedAt.UTC().Format(time.RFC3339Nano) + "|" +
 		strconv.FormatInt(cursor.PostID, 10) + "|" + strconv.FormatInt(cursor.CommentID, 10)
 	return base64.RawURLEncoding.EncodeToString([]byte(value))
 }
 
-func decodeCursor(value string, expectedPostID int64) (*models.CommentCursor, error) {
+func decodeCommentCursor(value string, expectedPostID int64) (*models.CommentCursor, error) {
 	if len(value) > 128 {
 		return nil, custom_errors.ErrInvalidInput
 	}
