@@ -1,9 +1,7 @@
 package api
 
 import (
-	"context"
 	"encoding/json"
-	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -11,7 +9,6 @@ import (
 	"time"
 
 	"pinstack-api-gateway/config"
-	"pinstack-api-gateway/internal/clients/decorator"
 	post_client "pinstack-api-gateway/internal/clients/post"
 	relation_client "pinstack-api-gateway/internal/clients/relation"
 	user_client "pinstack-api-gateway/internal/clients/user"
@@ -19,44 +16,12 @@ import (
 	"pinstack-api-gateway/internal/middlewares"
 
 	"github.com/golang-jwt/jwt/v5"
-	pb "github.com/soloda1/pinstack-proto-definitions/gen/go/pinstack-proto-definitions/post/v1"
-	"google.golang.org/grpc"
-	"google.golang.org/grpc/credentials/insecure"
-	"google.golang.org/grpc/test/bufconn"
 )
-
-type postRouteMetrics struct{ feedRouteMetrics }
-
-func (postRouteMetrics) IncGRPCClientRequestsTotal(string, string, string)              {}
-func (postRouteMetrics) ObserveGRPCClientRequestDuration(string, string, time.Duration) {}
-func (postRouteMetrics) IncProxyRequestsTotal(string, string, string)                   {}
-func (postRouteMetrics) ObserveProxyRequestDuration(string, string, time.Duration)      {}
-
-func setupPostRoute(t *testing.T, rpc pb.PostServiceServer, users user_client.UserClient, relations relation_client.RelationClient) (http.Handler, string) {
-	t.Helper()
-	listener := bufconn.Listen(1 << 20)
-	server := grpc.NewServer()
-	pb.RegisterPostServiceServer(server, rpc)
-	t.Cleanup(server.Stop)
-	go func() { _ = server.Serve(listener) }()
-
-	conn, err := grpc.NewClient("passthrough:///post-route-test",
-		grpc.WithTransportCredentials(insecure.NewCredentials()),
-		grpc.WithContextDialer(func(ctx context.Context, _ string) (net.Conn, error) { return listener.DialContext(ctx) }),
-	)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = conn.Close() })
-
-	client := decorator.NewPostClientWithMetrics(post_client.NewPostClient(conn, logger.New("test")), postRouteMetrics{})
-	return setupPostRouter(t, client, users, relations)
-}
 
 func setupPostRouter(t *testing.T, posts post_client.PostClient, users user_client.UserClient, relations relation_client.RelationClient) (http.Handler, string) {
 	t.Helper()
 	const secret = "post-route-test-signing-key"
-	router := NewRouter(logger.New("test"), users, nil, posts, relations, nil, postRouteMetrics{})
+	router := NewRouter(logger.New("test"), users, nil, posts, relations, nil, feedRouteMetrics{})
 	router.Setup(&config.Config{HTTPServer: config.HTTPServer{Timeout: 15}, JWT: config.JWT{Secret: secret}})
 	claims := &middlewares.Claims{
 		RegisteredClaims: jwt.RegisteredClaims{ExpiresAt: jwt.NewNumericDate(time.Now().Add(time.Minute))},

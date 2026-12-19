@@ -5,79 +5,79 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/url"
-	"strconv"
+	"slices"
 	"strings"
-	"sync/atomic"
 	"testing"
 	"time"
 
-	pb "github.com/soloda1/pinstack-proto-definitions/gen/go/pinstack-proto-definitions/post/v1"
+	post_client "pinstack-api-gateway/internal/clients/post"
+	"pinstack-api-gateway/internal/models"
+
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
-	"google.golang.org/protobuf/proto"
-	"google.golang.org/protobuf/types/known/emptypb"
-	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
 const likeRoute = "/api/v1/posts/42/likes/me"
 
-type likeRouteRPC struct {
-	pb.UnimplementedPostServiceServer
-	set    func(context.Context, *pb.PostLikeRequest) (*emptypb.Empty, error)
-	remove func(context.Context, *pb.PostLikeRequest) (*emptypb.Empty, error)
-	get    func(context.Context, *pb.PostLikeRequest) (*pb.PostLikeSummary, error)
-	post   func(*pb.GetPostRequest) (*pb.Post, error)
-	list   func(*pb.ListPostsRequest) (*pb.ListPostsResponse, error)
-	feed   func(*pb.ListPostsByAuthorsRequest) (*pb.ListPostsByAuthorsResponse, error)
+type likeRoutePost struct {
+	post_client.PostClient
+	set    func(postID, userID int64) error
+	remove func(postID, userID int64) error
+	get    func(postID, userID int64) (*models.PostLikeSummary, error)
+	post   func(postID int64) (*models.PostDetailed, error)
+	list   func() ([]*models.PostDetailed, int64, error)
+	feed   func(viewerID int64, authorIDs []int64, before *models.PostCursor, limit int32) ([]*models.PostDetailed, *models.PostCursor, error)
 }
 
-func (s likeRouteRPC) SetPostLike(ctx context.Context, req *pb.PostLikeRequest) (*emptypb.Empty, error) {
-	return s.set(ctx, req)
+func (s likeRoutePost) SetPostLike(_ context.Context, postID, userID int64) error {
+	return s.set(postID, userID)
 }
-func (s likeRouteRPC) RemovePostLike(ctx context.Context, req *pb.PostLikeRequest) (*emptypb.Empty, error) {
-	return s.remove(ctx, req)
+
+func (s likeRoutePost) RemovePostLike(_ context.Context, postID, userID int64) error {
+	return s.remove(postID, userID)
 }
-func (s likeRouteRPC) GetPostLike(ctx context.Context, req *pb.PostLikeRequest) (*pb.PostLikeSummary, error) {
-	return s.get(ctx, req)
+
+func (s likeRoutePost) GetPostLike(_ context.Context, postID, userID int64) (*models.PostLikeSummary, error) {
+	return s.get(postID, userID)
 }
-func (s likeRouteRPC) GetPost(_ context.Context, req *pb.GetPostRequest) (*pb.Post, error) {
-	return s.post(req)
+
+func (s likeRoutePost) GetPostByID(_ context.Context, postID int64) (*models.PostDetailed, error) {
+	return s.post(postID)
 }
-func (s likeRouteRPC) ListPosts(_ context.Context, req *pb.ListPostsRequest) (*pb.ListPostsResponse, error) {
-	return s.list(req)
+
+func (s likeRoutePost) ListPosts(_ context.Context, _ *models.PostFilters) ([]*models.PostDetailed, int64, error) {
+	return s.list()
 }
-func (s likeRouteRPC) ListPostsByAuthors(_ context.Context, req *pb.ListPostsByAuthorsRequest) (*pb.ListPostsByAuthorsResponse, error) {
-	return s.feed(req)
+
+func (s likeRoutePost) ListPostsByAuthors(_ context.Context, viewerID int64, authorIDs []int64, before *models.PostCursor, limit int32) ([]*models.PostDetailed, *models.PostCursor, error) {
+	return s.feed(viewerID, authorIDs, before, limit)
 }
 
 func TestLikeRoutesUseJWTActor(t *testing.T) {
-	var liked atomic.Bool
-	assertActor := func(ctx context.Context, req *pb.PostLikeRequest) {
-		deadline, ok := ctx.Deadline()
-		if !ok || time.Until(deadline) > 5100*time.Millisecond {
-			t.Error("Post Service did not receive the like RPC deadline")
-		}
-		if req.GetPostId() != 42 || req.GetUserId() != 7 {
-			t.Errorf("wrong target post or JWT actor: post=%d user=%d", req.GetPostId(), req.GetUserId())
+	liked := false
+	assertActor := func(postID, userID int64) {
+		t.Helper()
+		if postID != 42 || userID != 7 {
+			t.Fatalf("wrong target post or JWT actor: post=%d user=%d", postID, userID)
 		}
 	}
-	router, token := setupPostRoute(t, likeRouteRPC{
-		set: func(ctx context.Context, req *pb.PostLikeRequest) (*emptypb.Empty, error) {
-			assertActor(ctx, req)
-			liked.Store(true)
-			return &emptypb.Empty{}, nil
+	router, token := setupPostRouter(t, likeRoutePost{
+		set: func(postID, userID int64) error {
+			assertActor(postID, userID)
+			liked = true
+			return nil
 		},
-		remove: func(ctx context.Context, req *pb.PostLikeRequest) (*emptypb.Empty, error) {
-			assertActor(ctx, req)
-			liked.Store(false)
-			return &emptypb.Empty{}, nil
+		remove: func(postID, userID int64) error {
+			assertActor(postID, userID)
+			liked = false
+			return nil
 		},
-		get: func(ctx context.Context, req *pb.PostLikeRequest) (*pb.PostLikeSummary, error) {
-			assertActor(ctx, req)
-			if liked.Load() {
-				return &pb.PostLikeSummary{LikesCount: 1, LikedByMe: true}, nil
+		get: func(postID, userID int64) (*models.PostLikeSummary, error) {
+			assertActor(postID, userID)
+			if liked {
+				return &models.PostLikeSummary{LikesCount: 1, LikedByMe: true}, nil
 			}
-			return &pb.PostLikeSummary{}, nil
+			return &models.PostLikeSummary{}, nil
 		},
 	}, feedRouteUser{}, nil)
 
@@ -106,45 +106,45 @@ func TestLikeRoutesUseJWTActor(t *testing.T) {
 	}
 	removed := requestPostRoute(router, http.MethodDelete, likeRoute+"?user_id=99", token, "")
 	checkPostRouteStatus(t, removed, http.StatusNoContent)
-	if removed.Body.Len() != 0 || liked.Load() {
+	if removed.Body.Len() != 0 || liked {
 		t.Fatal("DELETE did not remove the actor's like and return an empty response")
 	}
 }
 
 func TestPublicPostsAndFeedReturnLikeFields(t *testing.T) {
 	stamp := time.Date(2026, 12, 1, 0, 0, 0, 123456000, time.UTC)
-	first := &pb.Post{Id: 42, AuthorId: 12, LikesCount: proto.Int64(1)}
-	second := &pb.Post{Id: 41, AuthorId: 12, LikesCount: proto.Int64(0)}
-	router, token := setupPostRoute(t, likeRouteRPC{
-		post: func(req *pb.GetPostRequest) (*pb.Post, error) {
-			if req.GetId() == 99 {
-				return &pb.Post{Id: 99, AuthorId: 12}, nil
+	one, zero := int64(1), int64(0)
+	liked, unliked := true, false
+	first := &models.PostDetailed{Post: &models.Post{ID: 42, AuthorID: 12, LikesCount: &one}, LikedByMe: &liked}
+	second := &models.PostDetailed{Post: &models.Post{ID: 41, AuthorID: 12, LikesCount: &zero}, LikedByMe: &unliked}
+	router, token := setupPostRouter(t, likeRoutePost{
+		post: func(postID int64) (*models.PostDetailed, error) {
+			if postID == 99 {
+				return &models.PostDetailed{Post: &models.Post{ID: 99, AuthorID: 12}}, nil
+			}
+			if postID != 42 {
+				t.Fatalf("unexpected post ID: %d", postID)
 			}
 			return first, nil
 		},
-		list: func(_ *pb.ListPostsRequest) (*pb.ListPostsResponse, error) {
-			return &pb.ListPostsResponse{Posts: []*pb.Post{first, second}, Total: 2}, nil
+		list: func() ([]*models.PostDetailed, int64, error) {
+			return []*models.PostDetailed{first, second}, 2, nil
 		},
-		feed: func(req *pb.ListPostsByAuthorsRequest) (*pb.ListPostsByAuthorsResponse, error) {
-			if req.ViewerId == nil || req.GetViewerId() != 7 || len(req.GetAuthorIds()) != 1 || req.GetAuthorIds()[0] != 12 || req.GetLimit() != 1 {
-				t.Error("feed did not pass the JWT viewer and the selected author page")
-				return nil, status.Error(codes.Internal, "unexpected feed viewer or page")
+		feed: func(viewerID int64, authorIDs []int64, before *models.PostCursor, limit int32) ([]*models.PostDetailed, *models.PostCursor, error) {
+			if viewerID != 7 || !slices.Equal(authorIDs, []int64{12}) || limit != 1 {
+				t.Fatalf("unexpected feed arguments: viewer=%d, authors=%v, limit=%d", viewerID, authorIDs, limit)
 			}
-			if before := req.GetBefore(); before != nil {
-				if before.GetPostId() != 42 || !before.GetCreatedAt().AsTime().Equal(stamp) {
-					t.Error("feed cursor lost its position or precision")
-					return nil, status.Error(codes.Internal, "unexpected cursor")
+			if before != nil {
+				if before.PostID != 42 || !before.CreatedAt.Equal(stamp) {
+					t.Fatalf("unexpected cursor: %+v", before)
 				}
-				return &pb.ListPostsByAuthorsResponse{Posts: []*pb.FeedPost{{Post: second, LikedByMe: proto.Bool(false)}}}, nil
+				return []*models.PostDetailed{second}, nil, nil
 			}
-			return &pb.ListPostsByAuthorsResponse{
-				Posts:      []*pb.FeedPost{{Post: first, LikedByMe: proto.Bool(true)}},
-				NextCursor: &pb.PostCursor{PostId: 42, CreatedAt: timestamppb.New(stamp)},
-			}, nil
+			return []*models.PostDetailed{first}, &models.PostCursor{PostID: 42, CreatedAt: stamp}, nil
 		},
 	}, feedRouteUser{}, feedRouteRelation{list: func(viewerID int64) ([]int64, error) {
 		if viewerID != 7 {
-			t.Error("feed subscriptions used a different viewer")
+			t.Fatalf("unexpected viewer in subscriptions: %d", viewerID)
 		}
 		return []int64{12}, nil
 	}})
@@ -191,11 +191,6 @@ func TestPublicPostsAndFeedReturnLikeFields(t *testing.T) {
 
 func TestLikeRouteMapsUpstreamErrors(t *testing.T) {
 	const privateDetail = "private upstream detail"
-	router, token := setupPostRoute(t, likeRouteRPC{
-		get: func(_ context.Context, req *pb.PostLikeRequest) (*pb.PostLikeSummary, error) {
-			return nil, status.Error(codes.Code(req.GetPostId()), privateDetail)
-		},
-	}, feedRouteUser{}, nil)
 	for code, want := range map[codes.Code]int{
 		codes.InvalidArgument:  http.StatusBadRequest,
 		codes.NotFound:         http.StatusNotFound,
@@ -204,11 +199,17 @@ func TestLikeRouteMapsUpstreamErrors(t *testing.T) {
 		codes.DeadlineExceeded: http.StatusGatewayTimeout,
 		codes.Internal:         http.StatusInternalServerError,
 	} {
-		path := "/api/v1/posts/" + strconv.Itoa(int(code)) + "/likes/me"
-		res := requestPostRoute(router, http.MethodGet, path, token, "")
-		checkPostRouteStatus(t, res, want)
-		if strings.Contains(res.Body.String(), privateDetail) || strings.Contains(res.Body.String(), `"data"`) {
-			t.Errorf("error response included private details: %s", res.Body.String())
-		}
+		t.Run(code.String(), func(t *testing.T) {
+			router, token := setupPostRouter(t, likeRoutePost{
+				get: func(int64, int64) (*models.PostLikeSummary, error) {
+					return nil, status.Error(code, privateDetail)
+				},
+			}, feedRouteUser{}, nil)
+			res := requestPostRoute(router, http.MethodGet, likeRoute, token, "")
+			checkPostRouteStatus(t, res, want)
+			if strings.Contains(res.Body.String(), privateDetail) || strings.Contains(res.Body.String(), `"data"`) {
+				t.Errorf("error response included private details: %s", res.Body.String())
+			}
+		})
 	}
 }

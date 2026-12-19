@@ -1,33 +1,19 @@
-package like_handler
+package post_handler
 
 import (
 	"context"
 	"errors"
 	"log/slog"
 	"net/http"
-	"strconv"
 
-	post_client "pinstack-api-gateway/internal/clients/post"
-	"pinstack-api-gateway/internal/logger"
-	"pinstack-api-gateway/internal/middlewares"
 	"pinstack-api-gateway/internal/utils"
 
-	"github.com/go-chi/chi/v5"
 	"github.com/soloda1/pinstack-proto-definitions/custom_errors"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 )
 
-type Handler struct {
-	post post_client.LikeClient
-	log  *logger.Logger
-}
-
-func NewHandler(post post_client.LikeClient, log *logger.Logger) *Handler {
-	return &Handler{post: post, log: log}
-}
-
-// Set godoc
+// SetPostLike godoc
 // @Summary Like a post
 // @Description Repeating the request leaves one like from the current user.
 // @Tags likes
@@ -41,19 +27,19 @@ func NewHandler(post post_client.LikeClient, log *logger.Logger) *Handler {
 // @Failure 503 {object} utils.ErrorResponse "A required service is unavailable"
 // @Failure 504 {object} utils.ErrorResponse "Post Service timed out"
 // @Router /posts/{post_id}/likes/me [put]
-func (h *Handler) Set(w http.ResponseWriter, r *http.Request) {
-	postID, userID, ok := readTarget(w, r)
+func (h *PostHandler) SetPostLike(w http.ResponseWriter, r *http.Request) {
+	postID, userID, ok := readLikeTarget(w, r)
 	if !ok {
 		return
 	}
-	if err := h.post.SetPostLike(r.Context(), postID, userID); err != nil {
-		h.sendError(w, "set", postID, err)
+	if err := h.postClient.SetPostLike(r.Context(), postID, userID); err != nil {
+		h.sendLikeError(w, "set", postID, err)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// Remove godoc
+// RemovePostLike godoc
 // @Summary Remove your like from a post
 // @Description An existing post without a like from the current user also returns 204.
 // @Tags likes
@@ -67,19 +53,19 @@ func (h *Handler) Set(w http.ResponseWriter, r *http.Request) {
 // @Failure 503 {object} utils.ErrorResponse "A required service is unavailable"
 // @Failure 504 {object} utils.ErrorResponse "Post Service timed out"
 // @Router /posts/{post_id}/likes/me [delete]
-func (h *Handler) Remove(w http.ResponseWriter, r *http.Request) {
-	postID, userID, ok := readTarget(w, r)
+func (h *PostHandler) RemovePostLike(w http.ResponseWriter, r *http.Request) {
+	postID, userID, ok := readLikeTarget(w, r)
 	if !ok {
 		return
 	}
-	if err := h.post.RemovePostLike(r.Context(), postID, userID); err != nil {
-		h.sendError(w, "remove", postID, err)
+	if err := h.postClient.RemovePostLike(r.Context(), postID, userID); err != nil {
+		h.sendLikeError(w, "remove", postID, err)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// Get godoc
+// GetPostLike godoc
 // @Summary Get the like count and your like status
 // @Tags likes
 // @Produce json
@@ -93,34 +79,29 @@ func (h *Handler) Remove(w http.ResponseWriter, r *http.Request) {
 // @Failure 503 {object} utils.ErrorResponse "A required service is unavailable"
 // @Failure 504 {object} utils.ErrorResponse "Post Service timed out"
 // @Router /posts/{post_id}/likes/me [get]
-func (h *Handler) Get(w http.ResponseWriter, r *http.Request) {
-	postID, userID, ok := readTarget(w, r)
+func (h *PostHandler) GetPostLike(w http.ResponseWriter, r *http.Request) {
+	postID, userID, ok := readLikeTarget(w, r)
 	if !ok {
 		return
 	}
-	summary, err := h.post.GetPostLike(r.Context(), postID, userID)
+	summary, err := h.postClient.GetPostLike(r.Context(), postID, userID)
 	if err != nil {
-		h.sendError(w, "get", postID, err)
+		h.sendLikeError(w, "get", postID, err)
 		return
 	}
 	utils.Send(w, http.StatusOK, summary)
 }
 
-func readTarget(w http.ResponseWriter, r *http.Request) (postID, userID int64, ok bool) {
-	claims, err := middlewares.GetClaimsFromContext(r.Context())
-	if err != nil || claims == nil || claims.UserID <= 0 {
-		utils.SendError(w, http.StatusUnauthorized, custom_errors.ErrUnauthenticated.Error())
+func readLikeTarget(w http.ResponseWriter, r *http.Request) (postID, userID int64, ok bool) {
+	userID, ok = readPostUserID(w, r)
+	if !ok {
 		return 0, 0, false
 	}
-	postID, err = strconv.ParseInt(chi.URLParam(r, "post_id"), 10, 64)
-	if err != nil || postID <= 0 {
-		utils.SendError(w, http.StatusBadRequest, "invalid post_id")
-		return 0, 0, false
-	}
-	return postID, claims.UserID, true
+	postID, ok = readPostRouteID(w, r, "post_id")
+	return postID, userID, ok
 }
 
-func (h *Handler) sendError(w http.ResponseWriter, operation string, postID int64, err error) {
+func (h *PostHandler) sendLikeError(w http.ResponseWriter, operation string, postID int64, err error) {
 	code := status.Code(err)
 	switch {
 	case code == codes.InvalidArgument:

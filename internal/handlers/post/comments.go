@@ -8,14 +8,11 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
-	"strconv"
 	"unicode/utf8"
 
-	"pinstack-api-gateway/internal/middlewares"
 	"pinstack-api-gateway/internal/models"
 	"pinstack-api-gateway/internal/utils"
 
-	"github.com/go-chi/chi/v5"
 	"github.com/soloda1/pinstack-proto-definitions/custom_errors"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -48,7 +45,7 @@ type CommentPage struct {
 // @Failure 504 {object} utils.ErrorResponse "Post Service timed out"
 // @Router /posts/{post_id}/comments [get]
 func (h *PostHandler) ListComments(w http.ResponseWriter, r *http.Request) {
-	postID, ok := readCommentRouteID(w, r, "post_id")
+	postID, ok := readPostRouteID(w, r, "post_id")
 	if !ok {
 		return
 	}
@@ -92,11 +89,11 @@ func (h *PostHandler) ListComments(w http.ResponseWriter, r *http.Request) {
 // @Failure 504 {object} utils.ErrorResponse "Post Service timed out"
 // @Router /posts/{post_id}/comments [post]
 func (h *PostHandler) CreateComment(w http.ResponseWriter, r *http.Request) {
-	postID, ok := readCommentRouteID(w, r, "post_id")
+	postID, ok := readPostRouteID(w, r, "post_id")
 	if !ok {
 		return
 	}
-	authorID, ok := readCommentAuthorID(w, r)
+	authorID, ok := readPostUserID(w, r)
 	if !ok {
 		return
 	}
@@ -133,15 +130,15 @@ func (h *PostHandler) CreateComment(w http.ResponseWriter, r *http.Request) {
 // @Failure 504 {object} utils.ErrorResponse "Post Service timed out"
 // @Router /posts/{post_id}/comments/{comment_id} [put]
 func (h *PostHandler) UpdateComment(w http.ResponseWriter, r *http.Request) {
-	postID, ok := readCommentRouteID(w, r, "post_id")
+	postID, ok := readPostRouteID(w, r, "post_id")
 	if !ok {
 		return
 	}
-	commentID, ok := readCommentRouteID(w, r, "comment_id")
+	commentID, ok := readPostRouteID(w, r, "comment_id")
 	if !ok {
 		return
 	}
-	authorID, ok := readCommentAuthorID(w, r)
+	authorID, ok := readPostUserID(w, r)
 	if !ok {
 		return
 	}
@@ -174,15 +171,15 @@ func (h *PostHandler) UpdateComment(w http.ResponseWriter, r *http.Request) {
 // @Failure 504 {object} utils.ErrorResponse "Post Service timed out"
 // @Router /posts/{post_id}/comments/{comment_id} [delete]
 func (h *PostHandler) DeleteComment(w http.ResponseWriter, r *http.Request) {
-	postID, ok := readCommentRouteID(w, r, "post_id")
+	postID, ok := readPostRouteID(w, r, "post_id")
 	if !ok {
 		return
 	}
-	commentID, ok := readCommentRouteID(w, r, "comment_id")
+	commentID, ok := readPostRouteID(w, r, "comment_id")
 	if !ok {
 		return
 	}
-	authorID, ok := readCommentAuthorID(w, r)
+	authorID, ok := readPostUserID(w, r)
 	if !ok {
 		return
 	}
@@ -191,24 +188,6 @@ func (h *PostHandler) DeleteComment(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	utils.Send(w, http.StatusNoContent, nil)
-}
-
-func readCommentRouteID(w http.ResponseWriter, r *http.Request, name string) (int64, bool) {
-	id, err := strconv.ParseInt(chi.URLParam(r, name), 10, 64)
-	if err != nil || id <= 0 {
-		utils.SendError(w, http.StatusBadRequest, "invalid "+name)
-		return 0, false
-	}
-	return id, true
-}
-
-func readCommentAuthorID(w http.ResponseWriter, r *http.Request) (int64, bool) {
-	claims, err := middlewares.GetClaimsFromContext(r.Context())
-	if err != nil || claims == nil || claims.UserID <= 0 {
-		utils.SendError(w, http.StatusUnauthorized, custom_errors.ErrUnauthenticated.Error())
-		return 0, false
-	}
-	return claims.UserID, true
 }
 
 func readCommentContent(w http.ResponseWriter, r *http.Request) (string, bool) {

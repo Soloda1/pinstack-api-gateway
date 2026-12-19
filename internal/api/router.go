@@ -11,7 +11,6 @@ import (
 	user_client "pinstack-api-gateway/internal/clients/user"
 	auth_handler "pinstack-api-gateway/internal/handlers/auth"
 	feed_handler "pinstack-api-gateway/internal/handlers/feed"
-	like_handler "pinstack-api-gateway/internal/handlers/like"
 	notification_handler "pinstack-api-gateway/internal/handlers/notification"
 	post_handler "pinstack-api-gateway/internal/handlers/post"
 	relation_handler "pinstack-api-gateway/internal/handlers/relation"
@@ -113,7 +112,6 @@ func (r *Router) setupAuthRoutes(jwtMiddleware func(next http.Handler) http.Hand
 
 func (r *Router) setupPostRoutes(jwtMiddleware func(next http.Handler) http.Handler) http.Handler {
 	postHandler := post_handler.NewPostHandler(r.postClient, r.userClient, r.log)
-	likes := like_handler.NewHandler(r.postClient, r.log)
 	router := chi.NewRouter()
 
 	router.Get("/list", postHandler.List)
@@ -127,9 +125,9 @@ func (r *Router) setupPostRoutes(jwtMiddleware func(next http.Handler) http.Hand
 		r.Post("/{post_id}/comments", postHandler.CreateComment)
 		r.Put("/{post_id}/comments/{comment_id}", postHandler.UpdateComment)
 		r.Delete("/{post_id}/comments/{comment_id}", postHandler.DeleteComment)
-		r.Get("/{post_id}/likes/me", likes.Get)
-		r.Put("/{post_id}/likes/me", likes.Set)
-		r.Delete("/{post_id}/likes/me", likes.Remove)
+		r.Get("/{post_id}/likes/me", postHandler.GetPostLike)
+		r.Put("/{post_id}/likes/me", postHandler.SetPostLike)
+		r.Delete("/{post_id}/likes/me", postHandler.RemovePostLike)
 	})
 
 	return router
