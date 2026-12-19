@@ -4,7 +4,6 @@ import (
 	"net/http"
 	"pinstack-api-gateway/config"
 	"pinstack-api-gateway/docs"
-	feed_service "pinstack-api-gateway/internal/application/feed"
 	auth_client "pinstack-api-gateway/internal/clients/auth"
 	notification_client "pinstack-api-gateway/internal/clients/notification"
 	post_client "pinstack-api-gateway/internal/clients/post"
@@ -72,7 +71,7 @@ func (r *Router) Setup(cfg *config.Config) {
 		v1.Mount("/posts", r.setupPostRoutes(jwtMiddleware))
 		v1.Mount("/relation", r.setupRelationRoutes(jwtMiddleware))
 		v1.Mount("/notification", r.setupNotificationRoutes(jwtMiddleware))
-		feed := feed_handler.NewHandler(feed_service.NewService(r.relationClient, r.postClient), r.log)
+		feed := feed_handler.NewFeedHandler(r.log, r.postClient, r.relationClient)
 		v1.With(jwtMiddleware).Get("/feed", feed.List)
 	})
 }

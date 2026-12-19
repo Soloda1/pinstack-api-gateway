@@ -1,4 +1,4 @@
-package feed
+package feed_handler
 
 import (
 	"context"
@@ -25,7 +25,7 @@ func (s postStub) ListPostsByAuthors(ctx context.Context, _ int64, authorIDs []i
 	return s(ctx, authorIDs, before, limit)
 }
 
-func TestServiceLoadsAllFolloweesInOnePostRequest(t *testing.T) {
+func TestFeedHandlerLoadsAllFolloweesInOnePostRequest(t *testing.T) {
 	const viewerID = int64(7)
 	const limit = int32(20)
 	cursor := &models.PostCursor{PostID: 45}
@@ -55,14 +55,14 @@ func TestServiceLoadsAllFolloweesInOnePostRequest(t *testing.T) {
 		return []*models.PostDetailed{post}, nil, nil
 	})
 
-	got, next, err := NewService(relations, posts).List(t.Context(), viewerID, cursor, limit)
+	got, next, err := NewFeedHandler(nil, posts, relations).listPosts(t.Context(), viewerID, cursor, limit)
 
 	if err != nil || len(got) != 1 || got[0] != post || next != nil || calls != 1 || !reflect.DeepEqual(afterIDs, []int64{0, 21}) {
 		t.Fatalf("posts = %v, next = %v, err = %v, post calls = %d, relation cursors = %v", got, next, err, calls, afterIDs)
 	}
 }
 
-func TestServiceDoesNotRequestPostsWithEmptyOrIncompleteFollowees(t *testing.T) {
+func TestFeedHandlerDoesNotRequestPostsWithEmptyOrIncompleteFollowees(t *testing.T) {
 	for _, test := range []struct {
 		name string
 		list relationStub
@@ -89,7 +89,7 @@ func TestServiceDoesNotRequestPostsWithEmptyOrIncompleteFollowees(t *testing.T) 
 				t.Fatal("unexpected posts request")
 				return nil, nil, nil
 			})
-			got, next, err := NewService(test.list, posts).List(t.Context(), 7, nil, 20)
+			got, next, err := NewFeedHandler(nil, posts, test.list).listPosts(t.Context(), 7, nil, 20)
 			if len(got) != 0 || next != nil || status.Code(err) != test.code {
 				t.Fatalf("posts = %v, cursor = %v, err = %v", got, next, err)
 			}
@@ -97,7 +97,7 @@ func TestServiceDoesNotRequestPostsWithEmptyOrIncompleteFollowees(t *testing.T) 
 	}
 }
 
-func TestServiceReturnsNoPartialPostsOnErrorOrAuthorMismatch(t *testing.T) {
+func TestFeedHandlerReturnsNoPartialPostsOnErrorOrAuthorMismatch(t *testing.T) {
 	relations := relationStub(func(context.Context, int64, int64, int32) ([]int64, int64, error) {
 		return []int64{12}, 0, nil
 	})
@@ -115,7 +115,7 @@ func TestServiceReturnsNoPartialPostsOnErrorOrAuthorMismatch(t *testing.T) {
 			posts := postStub(func(context.Context, []int64, *models.PostCursor, int32) ([]*models.PostDetailed, *models.PostCursor, error) {
 				return []*models.PostDetailed{{Post: test.post}}, &models.PostCursor{PostID: 2}, test.err
 			})
-			got, next, err := NewService(relations, posts).List(t.Context(), 7, nil, 20)
+			got, next, err := NewFeedHandler(nil, posts, relations).listPosts(t.Context(), 7, nil, 20)
 			if got != nil || next != nil || status.Code(err) != test.code {
 				t.Fatalf("posts = %v, cursor = %v, err = %v", got, next, err)
 			}
@@ -123,16 +123,16 @@ func TestServiceReturnsNoPartialPostsOnErrorOrAuthorMismatch(t *testing.T) {
 	}
 }
 
-func TestServiceStopsBeforeCallingDependenciesWhenCanceled(t *testing.T) {
+func TestFeedHandlerStopsBeforeCallingDependenciesWhenCanceled(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	_, _, err := NewService(nil, nil).List(ctx, 7, nil, 20)
+	_, _, err := NewFeedHandler(nil, nil, nil).listPosts(ctx, 7, nil, 20)
 	if !errors.Is(err, context.Canceled) {
 		t.Fatalf("err = %v", err)
 	}
 }
 
-func TestServiceUsesOneDeadlineForDependencies(t *testing.T) {
+func TestFeedHandlerUsesOneDeadlineForDependencies(t *testing.T) {
 	for _, shortParent := range []bool{false, true} {
 		ctx := t.Context()
 		started := time.Now()
@@ -159,7 +159,7 @@ func TestServiceUsesOneDeadlineForDependencies(t *testing.T) {
 			}
 			return nil, nil, nil
 		})
-		if _, _, err := NewService(relations, posts).List(ctx, 7, nil, 20); err != nil {
+		if _, _, err := NewFeedHandler(nil, posts, relations).listPosts(ctx, 7, nil, 20); err != nil {
 			t.Fatal(err)
 		}
 	}

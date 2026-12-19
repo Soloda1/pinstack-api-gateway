@@ -22,17 +22,14 @@ import (
 const defaultLimit = 20
 const maxLimit = 100
 
-type FeedLister interface {
-	List(ctx context.Context, viewerID int64, before *models.PostCursor, limit int32) ([]*models.PostDetailed, *models.PostCursor, error)
+type FeedHandler struct {
+	log            *logger.Logger
+	postClient     postsByAuthorsLister
+	relationClient followeeIDsLister
 }
 
-type Handler struct {
-	feed FeedLister
-	log  *logger.Logger
-}
-
-func NewHandler(feed FeedLister, log *logger.Logger) *Handler {
-	return &Handler{feed: feed, log: log}
+func NewFeedHandler(log *logger.Logger, postClient postsByAuthorsLister, relationClient followeeIDsLister) *FeedHandler {
+	return &FeedHandler{log: log, postClient: postClient, relationClient: relationClient}
 }
 
 type PostItem struct {
@@ -60,7 +57,7 @@ type Response struct {
 // @Failure 503 {object} utils.ErrorResponse "A required service is unavailable"
 // @Failure 504 {object} utils.ErrorResponse "Timed out waiting for a service"
 // @Router /feed [get]
-func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
+func (h *FeedHandler) List(w http.ResponseWriter, r *http.Request) {
 	claims, err := middlewares.GetClaimsFromContext(r.Context())
 	if err != nil || claims == nil || claims.UserID <= 0 {
 		utils.SendError(w, http.StatusUnauthorized, custom_errors.ErrUnauthenticated.Error())
@@ -72,7 +69,7 @@ func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	posts, next, err := h.feed.List(r.Context(), claims.UserID, cursor, limit)
+	posts, next, err := h.listPosts(r.Context(), claims.UserID, cursor, limit)
 	if err != nil {
 		code := status.Code(err)
 		h.log.Error("Failed to load feed", slog.String("grpc_code", code.String()), slog.Int64("viewer_id", claims.UserID))

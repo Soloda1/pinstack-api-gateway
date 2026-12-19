@@ -1,4 +1,4 @@
-package feed
+package feed_handler
 
 import (
 	"context"
@@ -17,28 +17,19 @@ const (
 	feedRequestTimeout = 5 * time.Second
 )
 
-type FolloweeIDsLister interface {
+type followeeIDsLister interface {
 	ListFolloweeIDs(ctx context.Context, followerID, afterID int64, limit int32) ([]int64, int64, error)
 }
 
-type PostsByAuthorsLister interface {
+type postsByAuthorsLister interface {
 	ListPostsByAuthors(ctx context.Context, viewerID int64, authorIDs []int64, before *models.PostCursor, limit int32) ([]*models.PostDetailed, *models.PostCursor, error)
 }
 
-type Service struct {
-	relations FolloweeIDsLister
-	posts     PostsByAuthorsLister
-}
-
-func NewService(relations FolloweeIDsLister, posts PostsByAuthorsLister) *Service {
-	return &Service{relations: relations, posts: posts}
-}
-
-func (s *Service) List(ctx context.Context, viewerID int64, before *models.PostCursor, limit int32) ([]*models.PostDetailed, *models.PostCursor, error) {
+func (h *FeedHandler) listPosts(ctx context.Context, viewerID int64, before *models.PostCursor, limit int32) ([]*models.PostDetailed, *models.PostCursor, error) {
 	ctx, cancel := context.WithTimeout(ctx, feedRequestTimeout)
 	defer cancel()
 
-	authorIDs, err := s.followeeIDs(ctx, viewerID)
+	authorIDs, err := h.followeeIDs(ctx, viewerID)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -46,7 +37,7 @@ func (s *Service) List(ctx context.Context, viewerID int64, before *models.PostC
 		return []*models.PostDetailed{}, nil, nil
 	}
 
-	posts, next, err := s.posts.ListPostsByAuthors(ctx, viewerID, authorIDs, before, limit)
+	posts, next, err := h.postClient.ListPostsByAuthors(ctx, viewerID, authorIDs, before, limit)
 	if err != nil {
 		return nil, nil, fmt.Errorf("list feed posts: %w", err)
 	}
@@ -61,14 +52,14 @@ func (s *Service) List(ctx context.Context, viewerID int64, before *models.PostC
 	return posts, next, nil
 }
 
-func (s *Service) followeeIDs(ctx context.Context, viewerID int64) ([]int64, error) {
+func (h *FeedHandler) followeeIDs(ctx context.Context, viewerID int64) ([]int64, error) {
 	var authorIDs []int64
 	var afterID int64
 	for {
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
-		ids, nextID, err := s.relations.ListFolloweeIDs(ctx, viewerID, afterID, followeePageSize)
+		ids, nextID, err := h.relationClient.ListFolloweeIDs(ctx, viewerID, afterID, followeePageSize)
 		if err != nil {
 			return nil, fmt.Errorf("list feed followees: %w", err)
 		}

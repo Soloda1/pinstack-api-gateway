@@ -118,7 +118,6 @@ func TestPublicPostsAndFeedReturnLikeFields(t *testing.T) {
 	router, token := setupPostRoute(t, likeRouteRPC{
 		post: func(req *pb.GetPostRequest) (*pb.Post, error) {
 			if req.GetId() == 99 {
-				// Older Post Service leaves the optional count unset.
 				return &pb.Post{Id: 99, AuthorId: 12}, nil
 			}
 			return first, nil
